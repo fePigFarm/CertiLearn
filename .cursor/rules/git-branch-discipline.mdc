@@ -1,0 +1,90 @@
+---
+description: CertiLearn 分支纪律：日常开发在 dev，master 只在发版本时同步
+alwaysApply: true
+---
+
+# 分支纪律
+
+## 分支角色
+
+| 分支 | 角色 | 允许的操作 |
+| --- | --- | --- |
+| `master` | 版本发布基线 | 只在发布一个版本时接受来自 `dev` 的 merge，其余时间不动 |
+| `dev` | 日常开发分支 | 所有代码改动、文档改动都在这里提交 |
+
+## 硬性要求
+
+1. **动手前先确认分支**：任何代码或文档改动前，先 `git branch --show-current`。
+   - 若当前是 `master` → 先 `git checkout dev`，再改。
+   - 若当前是 `dev` → 可以直接改。
+   - 若既不是 `master` 也不是 `dev`（如临时实验分支）→ 先问清楚这个分支的用途。
+
+2. **禁止在 master 上直接提交**。包括文档、配置、.gitignore 这类"小改动"。
+   master 的每一次提交都应当来自 merge。
+
+3. **禁止主动合并到 master**。默认只提交并推送到 `dev`，不要顺手把 dev 合进 master。
+   只有我明确说「发版本」「上线」「同步到 master」「合并 dev」时才执行合并。
+
+4. **禁止 `git push --force` 到 `master`**。
+
+5. **推送前先确认远端状态**：`git fetch` 后确认是否需要先拉取，避免产生分叉历史。
+
+## 常规流程
+
+### 日常开发（绝大多数情况）
+
+只在 `dev` 上提交和推送，不碰 master。
+
+```bash
+git checkout dev
+git pull origin dev
+# 改代码、写文档
+git add -A
+git commit -m "<emoji> <描述>"
+git push origin dev
+```
+
+### 发布一个版本时才同步到 master
+
+**触发条件**：我明确说「发版本」「上线」「同步到 master」「合并 dev」。
+
+```bash
+# 1. 确认 dev 已经推干净
+git checkout dev
+git push origin dev
+
+# 2. 合并到 master
+git checkout master
+git pull origin master
+git merge --no-ff dev
+git push origin master
+
+# 3. 立刻切回 dev
+git checkout dev
+```
+
+合并使用 `--no-ff`，让 master 上能看出"这是一个版本合并进来"的边界，而不是线性拼接。
+
+### 合并后
+
+立刻切回 `dev`，不要留在 `master` 上，避免下一轮改动误落到 master。
+
+## 判断准则
+
+拿不准要不要合并时，**不要合并**。master 上多留一个版本无关的东西，
+比漏合并一个版本要难收拾得多。
+
+## 提交信息
+
+使用 emoji 前缀，不使用 `feat:` / `fix:` 这类文字前缀。详见工作区根目录的
+`git-commit-emoji.mdc`。
+
+## 与学习模式的关系
+
+本项目的首要目标是学习，而非尽快产出。分支纪律的用意：
+
+- 在 `dev` 上可以放开手脚试验，出错不影响发布基线。
+- `master` 上每一个合并点都对应一个能跑、能讲的版本。
+- 版本合并的时间点由我决定，不由改动量决定。
+
+不要为了"整洁"而提前合并；合并应当发生在你确认这一阶段的东西自己能讲清楚之后。
