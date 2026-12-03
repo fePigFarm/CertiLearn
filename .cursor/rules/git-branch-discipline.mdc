@@ -1,0 +1,68 @@
+---
+description: CertiLearn 分支纪律：master 只做合并，日常开发在 dev
+alwaysApply: true
+---
+
+# 分支纪律
+
+## 分支角色
+
+| 分支 | 角色 | 允许的操作 |
+| --- | --- | --- |
+| `master` | 纯合并分支，稳定基线 | 只接受来自 `dev` 的 merge，不直接在 master 上写代码 |
+| `dev` | 日常开发分支 | 所有代码改动、文档改动都在这里提交 |
+
+## 硬性要求
+
+1. **动手前先确认分支**：任何代码或文档改动前，先 `git branch --show-current`。
+   - 若当前是 `master` → 先 `git checkout dev`，再改。
+   - 若当前是 `dev` → 可以直接改。
+   - 若既不是 `master` 也不是 `dev`（如临时实验分支）→ 先问清楚这个分支的用途。
+
+2. **禁止在 master 上直接提交**。包括文档、配置、.gitignore 这类"小改动"。
+   master 的每一次提交都应当来自 merge。
+
+3. **禁止 `git push --force` 到 `master`**。
+
+4. **推送前先确认远端状态**：`git fetch` 后确认是否需要先拉取，避免产生分叉历史。
+
+## 常规流程
+
+### 日常开发
+
+```bash
+git checkout dev
+git pull origin dev
+# 改代码、写文档
+git add -A
+git commit -m "<emoji> <描述>"
+git push origin dev
+```
+
+### 阶段合并到 master
+
+```bash
+git checkout master
+git pull origin master
+git merge dev
+git push origin master
+git checkout dev          # 合并完立刻回到 dev
+```
+
+### 合并后
+
+立刻切回 `dev`，不要留在 `master` 上，避免下一轮改动误落到 master。
+
+## 提交信息
+
+使用 emoji 前缀，不使用 `feat:` / `fix:` 这类文字前缀。详见工作区根目录的
+`git-commit-emoji.mdc`。
+
+## 与学习模式的关系
+
+本项目的首要目标是学习，而非尽快产出。分支纪律的用意：
+
+- 在 `dev` 上可以放开手脚试验，出错不影响稳定基线。
+- `master` 保持可用状态，任何时候拉下来都能跑起来。
+
+不要为了"整洁"而提前合并；合并应当发生在你确认这一阶段的东西自己能讲清楚之后。
