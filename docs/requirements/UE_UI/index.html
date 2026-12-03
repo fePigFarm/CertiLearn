@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="CertiLearn V1.0 开发交接。覆盖学员端、教学运营后台与平台管理后台的界面、交互、数据映射和验收。">
+  <title>CertiLearn V1.0 · UI / UE 开发交接</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="assets/icons.js"></script>
+  <script defer src="specs.js"></script>
+  <script defer src="model.js"></script>
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="doc-header">
+    <div class="shell masthead">
+      <a class="brand" href="#overview"><span class="brand-mark" data-icon="book-open" aria-hidden="true"></span><span>CertiLearn<small>开发交接</small></span></a>
+      <nav aria-label="交接文档">
+        <a href="#journeys">业务全景</a><a href="#preview">交互样例</a><a href="#pages">页面规范</a><a href="#ui">设计系统</a><a href="#data">数据映射</a><a href="#checks">验收与上线</a>
+      </nav>
+      <a class="header-version" href="#sources" aria-label="V1.0 版本和参考资料">V1.0</a>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="doc-hero" id="overview" aria-labelledby="title">
+      <picture class="doc-cover"><img src="assets/management.webp" width="1200" height="719" alt=""></picture>
+      <div class="shell hero-copy">
+        <p class="hero-kicker">职业资格考试在线培训平台</p>
+        <h1 id="title">界面与交互规范</h1>
+        <p class="hero-lead">从配置考试与课程，到学员选课、支付、开课和退款。每条链路都对应页面、数据和验收条件。</p>
+        <div class="hero-actions">
+          <a class="button light" href="#preview">体验业务流程<span data-icon="arrow-right" aria-hidden="true"></span></a>
+          <a class="button on-ink" href="#pages">查看页面规范</a>
+        </div>
+        <p class="hero-meta">开发交接 V1.0 <span aria-hidden="true">·</span> <time datetime="2026-12-03">2026 年 12 月 3 日</time></p>
+      </div>
+    </section>
+    <div class="shell document">
+      <section class="section" id="journeys" aria-labelledby="journeys-title">
+        <header class="section-head"><div><h2 id="journeys-title">业务全景</h2><p>教学运营配置可交付的商品，学员完成购买与学习，平台管理员维护后台访问权限。</p></div><a class="text-link" href="#rules">状态与边界 <span data-icon="arrow-right" aria-hidden="true"></span></a></header>
+        <div class="journey-grid">
+          <article class="journey"><span class="tile-icon" data-icon="video-camera" aria-hidden="true"></span><h3>配置与发布</h3><p>考试项目与年度科目确定课程版本的适用范围。教学运营组装商品，校验销售时间与视频交付条件。</p><a href="#view-teaching" data-open-preview="teaching">体验商品发布 <span data-icon="arrow-up-right" aria-hidden="true"></span></a><a href="#screen-T12">查看商品规范</a></article>
+          <article class="journey"><span class="tile-icon" data-icon="shopping-cart" aria-hidden="true"></span><h3>购买与学习</h3><p>订单保存成交时的商品和课程版本。模拟支付确认后开课，播放器按课时保存位置与学习时长。</p><a href="#S01" data-open-preview="learner">体验购课和学习 <span data-icon="arrow-up-right" aria-hidden="true"></span></a><a href="#screen-S07">查看交易规范</a></article>
+          <article class="journey"><span class="tile-icon" data-icon="shield-check" aria-hidden="true"></span><h3>退款与访问控制</h3><p>模拟整单退款成功后按来源撤权，保留学习记录。后台按角色控制菜单、操作和接口访问。</p><a href="#view-platform" data-open-preview="platform">体验角色授权 <span data-icon="arrow-up-right" aria-hidden="true"></span></a><a href="#screen-T14">查看退款规范</a></article>
+        </div>
+        <div class="journey-path" aria-label="业务对象连接顺序">
+          <span>考试项目与年度</span><span>年度科目</span><span>课程版本</span><span>商品与订单</span><span>课程权益</span><span>课时与学习记录</span>
+        </div>
+        <details class="guide">
+          <summary>V1.0 范围与旧稿调整</summary>
+          <p>Web、微信小程序和 App 共用学员业务规则。后台包括教学运营和平台管理。讲师以档案参与课程管理。</p>
+          <p>保留录播课程、单科与套餐、模拟支付和整单模拟退款。文章课、讲义、直播、题库及在线考试、优惠券或复杂促销、多商户结算、分账与真实交易渠道均按 PRD §4 排除。</p>
+        </details>
+      </section>
+
+      <section class="section" id="preview" aria-labelledby="preview-title">
+        <header class="section-head"><div><h2 id="preview-title">高保真交互样例</h2><p>切换角色时保留当前演练数据。载入场景会重置本页演练数据，考试名称示例、金额、账号与交易结果均用于演示。</p></div></header>
+        <div class="preview-frame">
+          <div class="preview-toolbar">
+            <div class="surface-controls" role="group" aria-label="原型使用端">
+              <button type="button" data-surface="learner" aria-pressed="true">学员端</button>
+              <button type="button" data-surface="teaching" aria-pressed="false">教学运营</button>
+              <button type="button" data-surface="platform" aria-pressed="false">平台管理</button>
+            </div>
+            <form class="scenario-form" id="scenario-form">
+              <label for="scenario">演练场景</label>
+              <select id="scenario" name="scenario">
+                <option value="shop">从浏览到开课</option><option value="price">变价与商品失效</option><option value="expiry">待付订单过期</option><option value="refund">两单权益重叠</option><option value="refundFailure">整单退款失败</option><option value="learning">90% 完成与断点续播</option><option value="publish">商品上架与停售</option><option value="content">视频停播与恢复</option><option value="rbac">角色配置与越权拒绝</option>
+              </select>
+              <button type="submit" class="button secondary">载入</button>
+            </form>
+          </div>
+          <div id="demo" aria-label="产品界面演练"><div class="demo-placeholder">正在加载交互样例…</div></div>
+          <div class="live" id="demo-live" role="status" aria-live="polite"></div>
+          <div class="preview-footer"><span id="demo-label">学员端 · 发现课程</span><a href="#screen-S01" id="demo-spec">查看本页交互规范 <span data-icon="arrow-right" aria-hidden="true"></span></a></div>
+        </div>
+        <noscript><p class="callout">打开浏览器的 JavaScript 后可操作样例、筛选页面规范和查看详细数据映射。</p></noscript>
+        <details class="guide">
+          <summary>演练路径与角色切换</summary>
+          <ul>
+            <li><strong>购课</strong>。查看商品 → 购买或加入购物车 → 以演示学员登录 → 确认订单 → 先模拟失败再成功 → 进入课程并保存记录。</li>
+            <li><strong>退款</strong>。载入「两单权益重叠」 → 学员订单详情申请退款 → 教学运营处理结果 → 切回学员端查看另一来源与进度。再退第二单，可验证观看权限关闭。</li>
+            <li><strong>上架与停售</strong>。载入「商品上架与停售」 → 修改教学商品、保存、上架 → 学员端发现新商品。停售后重返学员端查看目录和已购课程。</li>
+            <li><strong>视频停播与恢复</strong>。载入同名场景，停播「课程学习导读」，在学员端从学习记录查看不可播放反馈，再恢复视频并续播。</li>
+            <li><strong>权限</strong>。载入「角色配置与越权拒绝」 → 平台管理查看账号 → 在角色中配置权限 → 切到教学运营查看受控操作。直接打开受限页会显示拒绝访问。</li>
+          </ul>
+        </details>
+      </section>
+
+      <section class="section" id="pages" aria-labelledby="pages-title">
+        <header class="section-head"><div><h2 id="pages-title">页面与交互规格</h2><p>按页面编号定位布局、读写对象、操作反馈和异常去向。URL 用于前端路由讨论，待技术设计确认。</p></div></header>
+        <div class="spec-filters" role="search" aria-label="检索页面规范">
+          <label for="screen-search">页面或字段</label><input type="search" id="screen-search" placeholder="例如 S07、退款、name_snapshot">
+          <label for="screen-role">使用端</label><select id="screen-role"><option value="">全部使用端</option><option value="S">学员端</option><option value="T">教学运营</option><option value="A">平台管理</option></select>
+          <span id="screen-count" role="status"></span>
+        </div>
+        <div id="screen-list"></div>
+      </section>
+
+      <section class="section" id="rules" aria-labelledby="rules-title">
+        <header class="section-head"><div><h2 id="rules-title">跨页面行为与业务状态</h2><p>购买、退款、权益、播放分别呈现其状态。后台查看交易时可追溯订单、支付尝试、退款和操作记录。</p></div></header>
+        <div id="rule-content"></div>
+        <h3 class="subhead" id="decisions">待确认的开发口径</h3>
+        <p class="section-copy">每项都带影响范围和原型采用的演示口径。依赖这些口径的功能在定稿后再确定接口枚举、字段或数据库约束。</p>
+        <div id="decision-list"></div>
+      </section>
+
+      <section class="section" id="ui" aria-labelledby="ui-title">
+        <header class="section-head"><div><h2 id="ui-title">设计系统与多端适配</h2><p>学员端优先展示价格、交付范围与下一步。后台沿用同一视觉语言，优先展示状态、可用操作和失败原因。</p></div></header>
+        <div id="token-list" class="token-grid"></div>
+        <div class="spec-grid ui-grid">
+          <article><h3>尺寸与密度</h3><p>间距 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 px。卡片圆角 16 px、输入与按钮 8 px。学员容器最大 1200 px，后台内容最大 1440 px，类目与表单边距同列对齐。</p><p>Web 文字使用系统无衬线与可用中文字体。正文 16/26 px，辅助 14/22 px，表格正文 14/22 px，页标题 32/42 px，小屏 26/36 px。金额、订单号和时间使用等宽数字。</p></article>
+          <article><h3>表单与高风险操作</h3><p>输入框始终显示标签。失败保留输入，字段旁说明原因，多个错误同时提供可聚焦摘要。提交中防重复，成功后焦点移到结果标题。</p><p>关闭订单、停售、停播、整单退款以及授权变更使用明确的对象与影响说明。二次确认的初始焦点在取消，Esc 关闭，焦点返回触发控件。</p></article>
+          <article><h3>组件及文案</h3><p>同一视图只突出当前主要动作。状态由文字和颜色共同表达。按钮有默认、悬停、聚焦、按下、禁用和提交中状态。禁用按钮附近解释可恢复条件。</p><p>常用反馈「支付失败，可在订单有效期内重试」「课程已停售」「退款失败，课程权益仍有效」「播放暂不可用，学习记录已保留」。</p></article>
+          <article><h3>不同窗口宽度</h3><p>≥1024 px 使用双栏详情、三列商品卡和侧栏后台。768–1023 px 双列商品卡、后台导航可收起。≤767 px 单列，表格按记录转卡，购买摘要随内容排布并保留底部安全区。</p><p>Web 移动入口保留找课程、我的课程、订单、账户，购物车置于页头。小程序与 App 按相同状态模型支持原生返回、分享深链与播放生命周期，形态见下方。</p></article>
+        </div>
+        <div class="component-sample" aria-label="组件视觉样例">
+          <div><span class="component-label">主按钮</span><a class="button primary" href="#S03" data-open-preview="product">查看商品 <span data-icon="arrow-right" aria-hidden="true"></span></a></div>
+          <div><span class="component-label">订单状态</span><span class="badge warning">待支付</span><span class="badge success">已支付</span><span class="badge danger">退款失败</span></div>
+          <div><span class="component-label">学员进度</span><progress value="2" max="3" aria-label="已完成 2 个，共 3 个课时"></progress><small>已完成 2 / 3 课时</small></div>
+        </div>
+        <div class="table-frame">
+          <table class="responsive-table" id="platform-adapt">
+            <caption>Web、小程序和 App 的交互约定</caption>
+            <thead><tr><th scope="col">关键任务</th><th scope="col">Web 网页端</th><th scope="col">微信小程序</th><th scope="col">App</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">发现与登录</th><td data-label="Web">项目页和商品页可深链，登录后恢复允许的目标页，手机窄屏保持同一信息顺序。</td><td data-label="微信小程序">项目、商品以可分享页面路径打开。被拦截的动作登录后继续，账号关联规则见 D06。</td><td data-label="App">端内分享链接打开对应内容，返回保留上一级筛选和滚动。账号关联规则见 D06。</td></tr>
+              <tr><th scope="row">确认订单与支付</th><td data-label="Web">同窗完成模拟收银台。刷新与回退按订单号取服务端状态。</td><td data-label="微信小程序">页面内模拟支付，返回前台主动查单。购物车跨端读取同一账号数据。</td><td data-label="App">切到后台或被系统中断后恢复时查单，金额与状态和 Web 一致。</td></tr>
+              <tr><th scope="row">播放器与保存</th><td data-label="Web">播放器与课时目录相邻，支持键盘操作。失焦、切页和暂停触发保存，恢复以确认进度为准。</td><td data-label="微信小程序">采用端内视频控件，隐藏页面、退出全屏和弱网恢复时处理保存与授权重查。</td><td data-label="App">支持系统全屏与返回。切后台时暂停计时并尝试保存，联网后确认最新记录。</td></tr>
+              <tr><th scope="row">适配与验证</th><td data-label="Web">键盘、焦点、文字缩放、触控目标、减少动画、无横向溢出。</td><td data-label="微信小程序">真机查底部安全区、分享回跳、授权、视频前后台。</td><td data-label="App">真机查动态字号、横竖屏、系统返回与播放中断。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" id="data" aria-labelledby="data-title">
+        <header class="section-head"><div><h2 id="data-title">界面数据映射与关系图</h2><p>下图保留六张原始关系图。字段按图写出，标注的设计补充供开发和数据库设计对齐。</p></div></header>
+        <div id="erd-list" class="erd-grid"></div>
+        <div class="callout"><strong>读写边界</strong><p>图中 FK 表达逻辑关联。项目数据库设计约定由应用保证关联，实际物理表、枚举、索引与约束由技术设计定义。订单金额以元两位小数展示，接口传输建议用十进制定标字符串。雪花 ID 在前端作为字符串保存，时间按服务端与 Asia/Shanghai 口径展示。</p></div>
+        <div class="table-frame">
+          <table class="responsive-table" id="handoff-contract">
+            <caption>核心页面与服务交互约定</caption>
+            <thead><tr><th scope="col">用户动作</th><th scope="col">提交或查询条件</th><th scope="col">前端依赖的返回信息</th><th scope="col">失败恢复</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><a href="#screen-S07">提交订单</a></th><td data-label="提交或查询条件">学员会话、商品 ID 集合、已确认价格和内容版本、购买意图键。</td><td data-label="前端依赖的返回信息">订单号、成交明细快照、待付金额、服务端截止时间。</td><td data-label="失败恢复">价格/内容变化返回可确认的新清单。客户端复用原键重试，原单存在时返回原单。详见 <a href="#D09">D09</a>。</td></tr>
+              <tr><th scope="row"><a href="#screen-S08">付款与查单</a></th><td data-label="提交或查询条件">订单号、本人待付订单、有效期内的新支付尝试。</td><td data-label="前端依赖的返回信息">订单状态、支付尝试结果、实收金额、权益确认状态。</td><td data-label="失败恢复">未知时先查单。已支付待开课则维持查单入口，异常可按订单号追踪。详见 <a href="#D10">D10</a>。</td></tr>
+              <tr><th scope="row"><a href="#screen-S12">申请或处理退款</a></th><td data-label="提交或查询条件">订单号、原因。处理端传已有退款单号和模拟结果，金额取订单实付。</td><td data-label="前端依赖的返回信息">退款单号、金额、状态、受影响课程版本、操作时间线。</td><td data-label="失败恢复">已有记录直接展示。后台重复请求返回当前结果。失败保留课程权益。详见 <a href="#D01">D01</a>。</td></tr>
+              <tr><th scope="row"><a href="#screen-S16">授权播放与保存进度</a></th><td data-label="提交或查询条件">本人会话、版本和课时 ID、当前播放位置、有效播放时间。技术设计定义会话与顺序。</td><td data-label="前端依赖的返回信息">授权结果、视频时长、断点、已确认累计时长、完成标志与最近保存时间。</td><td data-label="失败恢复">授权失败时停播。保存失败保留最后确认进度，避免重放心跳重复计时。详见 <a href="#D08">D08</a>。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="mapping-list"></div>
+      </section>
+
+      <section class="section" id="checks" aria-labelledby="checks-title">
+        <header class="section-head"><div><h2 id="checks-title">闭环验收与上线边界</h2><p>同一条用例核对学员反馈、后台状态和持久化结果。原型演练与项目联调分别记录。</p></div></header>
+        <div class="release-grid">
+          <article><h3>V1.0 验收目标</h3><p>用模拟支付与退款走通选课、下单、开课、学习、售后和权限分配。可用录播、真实课程目录和授权账号组织试用或内部试运营。V1.0 的页面范围见 PRD §2–4。</p></article>
+          <article><h3>正式收费的上线门槛</h3><p>真实收款与原路退款属于后续版本范围。正式运营前需验收渠道和对账、异常交易处置、课程授权与停播通知、售后入口、隐私条款、监控与回滚，记录责任人和完成证据。</p></article>
+          <article><h3>试运营核验</h3><p>按订单号核对确认支付、发课与退款，按来源核对撤权。持续记录开课失败、不可播放、保存失败和拒绝访问。上线测量以服务端确认的交易、权益与学习事实为准。</p></article>
+        </div>
+        <div id="acceptance-list"></div>
+        <div id="qa-record" class="callout">
+          <strong>本次交付验证</strong>
+          <p><strong>业务与数据</strong>。18 项模型及静态核对通过，覆盖订单快照、支付幂等、整单退款、学习权限、资源复用与关系图原件一致性。37 页规范、28 个样例页面、6 张关系图及 14 条实现验收用例均完成交叉引用检查。</p>
+          <p><strong>浏览器闭环</strong>。走查 9 个场景，包含运营发布、学员购买和学习、售后撤权、视频恢复与角色拒绝。使用 320、375、768、1024 和 1440 px 检查主要界面，并验证字段错误聚焦、Esc 退出、文档深链。对照旧版发现页后修正了课程封面比例，并复查桌面、窄屏的布局。</p>
+          <p><strong>本地与联调</strong>。通过 macOS WebKit 的 <code>file:</code> 打开验证 CSS、脚本、图片和页面切换。上面的实现用例供 Java / MySQL 联调、真实视频服务和小程序、App 真机验收记录。</p>
+        </div>
+      </section>
+
+      <section class="section references" id="sources" aria-labelledby="sources-title">
+        <header class="section-head"><div><h2 id="sources-title">版本依据</h2><p>业务采用当前 PRD。关系图用于对象与字段映射，历史讨论补充决策背景，旧原型用于界面迁移。</p></div></header>
+        <ul class="source-list">
+          <li><strong>PRD</strong><span>CertiLearn <code>docs/requirements/product-requirements.md</code>，2026-12-03 本地版本。SHA-256 <code>ad5df178a659c869ff8c59018ce8eb64efc0c2d8e85fcc8c2c5d584c1cff1d1f</code>。</span></li>
+          <li><strong>数据库</strong><span><code>docs/database/sqlImage</code> 六张关系图，以及 <code>database-design.md</code>、<code>table-design.md</code>、<code>table-naming.md</code>。表结构文档当前为骨架。</span></li>
+          <li><strong>历史会话</strong><span>核对「确定培训平台需求」及 (1)–(7) 的可见关键消息。§3.1 年度快照参考 (2)，同一购买意图参考 (3)，权益和关联对象参考 (4)，(6) 收口数据关系与整单退款，(7) 形成当前 PRD。<a href="https://chatgpt.com/g/g-p-6afd5fce75148191bf91f3fee5b64887/project">查看考试平台项目</a></span></li>
+          <li><strong>旧版原型</strong><span><code>考试培训平台_学员端.html#S01</code>、<code>考试培训平台_教学管理后台.html</code>、<code>考试平台_完整交互与UI原型.html</code>、<code>platform-redesign</code> 和 <code>training-platform</code>。保留发现、继续学习、订单和后台的操作基线。逐项退款、讲义和通过商品字段直筛年度科目依当前 PRD 收口。权益以永久有效和按订单撤权为准。</span></li>
+          <li><strong>设计与资产</strong><span>UI/UX Pro Max 的可读性、触控、反馈规范与 Product Design 的参考核对及浏览器验证。课程摄影沿用旧原型演示资产，正式课程封面由运营确认。图标 <a href="assets/phosphor-LICENSE.txt">Phosphor · MIT</a>。</span></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+  <footer class="doc-footer"><div class="shell"><span>CertiLearn · UI / UE 开发交接</span><a href="#overview">回到顶部 ↑</a></div></footer>
+  <dialog id="demo-dialog" aria-labelledby="dialog-title"></dialog>
+</body>
+</html>
