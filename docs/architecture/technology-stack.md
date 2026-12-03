@@ -131,18 +131,48 @@
 
 ## 4. 数据库与中间件
 
-| 名称 | 版本 | 作用 | 运行方式 |
+| 名称 | 本地开发版本 | 部署模板版本 | 作用 |
 | --- | --- | --- | --- |
-| MySQL | 8.4.13 | 主数据库 | 本机 Homebrew 服务，`127.0.0.1:3306` |
-| Redis | 7.4-alpine | 缓存 / 会话 / 分布式锁（按需） | compose 模板，当前未启动 |
+| MySQL | 8.4.13（Homebrew） | 8.4（compose） | 主数据库 |
+| Redis | 8.12.0（Homebrew） | 7.4-alpine（compose） | 缓存 / 会话 / 分布式锁（按需） |
 
-MySQL 安装方式（Homebrew，keg-only，已建软链到 `/opt/homebrew/bin/mysql`）：
+### 4.1 MySQL（本机）
+
+Homebrew 安装，keg-only，已建软链到 `/opt/homebrew/bin/mysql`：
 
 ```bash
 brew install mysql@8.4
 brew services start mysql@8.4
 mysql -u root
 ```
+
+- 监听：`127.0.0.1:3306`
+- 数据目录：`/opt/homebrew/var/mysql`
+- root 密码：空（本地开发），对应 `application-dev.yml` 中 `password: ""`
+
+### 4.2 Redis（本机）
+
+Homebrew 安装，服务已启动并开机自启：
+
+```bash
+brew install redis
+brew services start redis
+redis-cli ping          # 期望返回 PONG
+```
+
+- 客户端与服务端均为 8.12.0
+- 监听：`127.0.0.1:6379`
+- 无密码（本地开发），对应 `application-dev.yml` 中 `spring.data.redis` 配置
+
+> Redis 客户端依赖（Lettuce 6.6.0）兼容 Redis 6 及以上协议，本机 8.12.0 可正常连接。
+
+### 4.3 版本差异提示
+
+本地 Redis 8.12.0 与部署模板 Redis 7.4 存在大版本差异。当前项目只用到基础命令
+（`GET` / `SET` / `DEL` / `EXPIRE`），两者行为一致，不影响开发。
+
+后续若使用 8.x 新特性（如新的 hash 字段过期语义），需同步升级
+`deploy/docker/docker-compose.yml` 中的镜像版本，避免本地能跑、部署报错。
 
 ## 5. 运维与部署
 
@@ -152,7 +182,7 @@ mysql -u root
 | --- | --- | --- |
 | macOS | 25.6.0 (Tahoe) | 开发机系统 |
 | Homebrew | 最新 | 包管理器 |
-| Homebrew Services | 随 Homebrew | 管理 MySQL 等后台服务 |
+| Homebrew Services | 随 Homebrew | 管理 MySQL、Redis 等后台服务 |
 | Docker Engine | 29.9.2 | 容器运行时 |
 | Colima | 最新 | macOS 上的 Docker 虚拟机（当前未启动） |
 | docker compose | 随 Docker | 多容器编排 |
@@ -190,14 +220,12 @@ Vite 8.4.1、@vitejs/plugin-vue 6.1.1、TypeScript 5.9.3、vue-tsc 3.3.14、
 
 ### 6.3 数据库与中间件（2 项）
 
-MySQL 8.4.13、Redis 7.4。
+MySQL 8.4.13（本地）/ 8.4（容器）、Redis 8.12.0（本地）/ 7.4（容器）。
 
 ### 6.4 运维与部署（12 项）
 
 Docker Engine 29.9.2、Colima、docker compose、Nginx 1.27、eclipse-temurin 21-jre、
-maven 3.9 镜像、node 22 镜像、Git 2.50.1、Homebrew、Homebrew Services、macOS 25.6.0、zsh。
-
-## 7. 版本策略说明
+maven 3.9 镜像、node 22 镜像、Git 2.50.1、Homebrew、Homebrew Services、macOS 25.6.0、zsh。## 7. 版本策略说明
 
 ### 7.1 后端版本管理方式
 
@@ -228,6 +256,14 @@ Pinia 4 的新架构，社区资料少。自学阶段锁定 4.x 稳定线，升�
 镜像使用 `node:22-alpine`，本机是 Node 20.20.2。Vite 8 两者都支持，功能无差异；
 若线上构建异常，优先怀疑此差异。
 
+### 7.5 Redis 本地与容器版本差异
+
+本机 Redis 8.12.0（Homebrew），部署模板 7.4-alpine（compose）。当前只用到
+`GET` / `SET` / `DEL` / `EXPIRE` 这类基础命令，两者行为一致。
+
+若后续用到 Redis 8.x 新特性（例如 hash 字段级过期），需同步升级
+`deploy/docker/docker-compose.yml` 中的镜像，否则会出现"本地能跑、部署报错"。
+
 ## 8. 明确不引入的技术（现阶段）
 
 | 技术 | 原因 |
@@ -246,3 +282,4 @@ Pinia 4 的新架构，社区资料少。自学阶段锁定 4.x 稳定线，升�
 | --- | --- | --- |
 | 2026-12-03 | 建立技术选型基线 | - |
 | 2026-12-03 | 补全真实版本号，按后端 / 前端 / 数据库 / 运维四层拆分，新增层级汇总与版本策略说明 | - |
+| 2026-12-03 | 修正 Redis 版本：本机为 Homebrew 8.12.0，部署模板为 7.4，分开记录并补充差异说明 | - |
