@@ -13,8 +13,10 @@ replay_pid*
 *.iml
 *.ipr
 *.iws
-.vscode/
+# 用 .vscode/* 而非 .vscode/，否则目录整体被排除后 !extensions.json 无法重新纳入
+.vscode/*
 !.vscode/extensions.json
+!.vscode/settings.json
 *.swp
 *.swo
 
