@@ -1,0 +1,55 @@
+### Java / Maven ###
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+replay_pid*
+
+### IDE ###
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+!.vscode/extensions.json
+*.swp
+*.swo
+
+### Node / 前端构建 ###
+node_modules/
+dist/
+dist-ssr/
+*.local
+.pnpm-store/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.eslintcache
+.vite/
+
+### 环境变量 / 本地配置 ###
+.env.local
+.env.*.local
+application-local.yml
+application-local.yaml
+application-local.properties
+!**/.env.example
+!**/.env.development
+!**/.env.production
+
+### 日志 ###
+logs/
+*.log
+
+### 上传文件 / 临时目录 ###
+uploads/
+tmp/
+.tmp/
+
+### OS ###
+.DS_Store
+Thumbs.db

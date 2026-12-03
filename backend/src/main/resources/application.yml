@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------------------
+# CertiLearn 后端公共配置
+# 本地私有配置请放到 application-local.yml（已被 .gitignore 忽略）
+# ---------------------------------------------------------------------------
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+    encoding:
+      charset: UTF-8
+      force: true
+  shutdown: graceful
+
+spring:
+  application:
+    name: certilearn-server
+  profiles:
+    active: dev
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 50MB
+
+# MyBatis-Plus
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.certilearn.**.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: false
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# 接口文档
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+
+# 业务配置（按需补充）
+certilearn:
+  security:
+    # 是否开启鉴权（骨架阶段默认关闭，接入认证方案后打开）
+    enabled: false
+  file:
+    # 本地文件存储根目录（后续接入对象存储后废弃）
+    local-storage-path: ./uploads
+
+logging:
+  level:
+    root: info
+    com.certilearn: debug

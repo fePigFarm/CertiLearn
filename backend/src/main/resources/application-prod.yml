@@ -1,0 +1,46 @@
+# ---------------------------------------------------------------------------
+# 生产环境配置
+# 所有敏感信息通过环境变量注入，不要在此文件硬编码
+# ---------------------------------------------------------------------------
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:20}
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: 3000ms
+
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
+
+certilearn:
+  security:
+    enabled: ${SECURITY_ENABLED:true}
+  file:
+    local-storage-path: ${FILE_STORAGE_PATH:/data/certilearn/uploads}
+
+logging:
+  level:
+    root: info
+    com.certilearn: info
+  file:
+    name: ${LOG_FILE_PATH:/data/certilearn/logs/certilearn-server.log}
