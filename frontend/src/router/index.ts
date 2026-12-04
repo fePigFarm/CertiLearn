@@ -25,6 +25,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '教学运营后台' },
   },
   {
+    path: '/teaching/exam/projects',
+    name: 'teaching-exam-projects',
+    component: () => import('@/views/teaching/exam/ProjectListView.vue'),
+    meta: { title: '考试项目' },
+  },
+  {
     path: '/system',
     name: 'system',
     component: () => import('@/views/system/IndexView.vue'),
