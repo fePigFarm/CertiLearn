@@ -19,7 +19,9 @@ spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: GMT+8
-    default-property-inclusion: non_null
+    # always：即使字段为 null 也输出。保证响应体形状固定为 {code, message, data}，
+    # 前端无需判断字段是否存在。若改为 non_null，data 为 null 时该字段会被省略。
+    default-property-inclusion: always
   lifecycle:
     timeout-per-shutdown-phase: 20s
   servlet:

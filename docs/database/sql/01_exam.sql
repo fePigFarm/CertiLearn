@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS `exam_project`
     `name`        varchar(100)    NOT NULL COMMENT '考试项目名称，如：一级建造师',
     `code`        varchar(50)              DEFAULT NULL COMMENT '考试项目编码，业务唯一',
     `description` varchar(500)             DEFAULT NULL COMMENT '考试项目描述',
-    `main_year_id` bigint unsigned         DEFAULT NULL COMMENT '主推考试年度ID，指向 exam_project_year.id',
+    `main_year`   int                      DEFAULT NULL COMMENT '主推年度（展示语义）：决定默认向用户展示哪一年的内容，不表示课程内容实际编制年度；如：2026',
     `sort`        int             NOT NULL DEFAULT 0 COMMENT '排序值，越小越靠前',
     `status`      varchar(20)     NOT NULL DEFAULT 'ENABLED' COMMENT '展示状态：ENABLED-启用，DISABLED-停用',
     `created_by`  bigint unsigned          DEFAULT NULL COMMENT '创建人，指向 sys_user.id',
@@ -30,8 +30,7 @@ CREATE TABLE IF NOT EXISTS `exam_project`
     `deleted`     tinyint         NOT NULL DEFAULT 0 COMMENT '逻辑删除：0-未删除，1-已删除',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_code` (`code`),
-    KEY `idx_status_sort` (`status`, `sort`),
-    KEY `idx_main_year_id` (`main_year_id`)
+    KEY `idx_status_sort` (`status`, `sort`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci COMMENT ='考试项目';

@@ -44,14 +44,28 @@ ER 图依据：`docs/database/sqlImage/` 下 6 张 mermaid 导出图（考试体
 | `name` | varchar(100) | 项目名称，如「一级建造师」 |
 | `code` | varchar(50) | 项目编码 |
 | `description` | varchar(500) | 项目描述 |
-| `main_year_id` | bigint unsigned | 主推考试年度，指向 `exam_project_year.id` |
+| `main_year` | int | 主推年度（展示语义），如 2026；仅存年份值 |
 | `sort` | int | 排序值 |
 | `status` | varchar(20) | `ENABLED` / `DISABLED` |
 
-索引：`uk_code(code)`、`idx_status_sort(status, sort)`、`idx_main_year_id`。
+索引：`uk_code(code)`、`idx_status_sort(status, sort)`。
 
-> `main_year_id` 与 `exam_project_year.project_id` 构成循环引用，因不建物理外键，
-> 插入顺序为先项目后年度，再由应用层回写 `main_year_id`。
+> **`main_year` 是营销 / 展示语义，不是考试语义。**
+> 它表示「运营希望用户以为这是哪一年度的内容」，用于决定默认向用户展示哪一年的目录与内容。
+> 培训课程内容可能多年复用同一套教材，并不严格对应某个考试年度，因此：
+>
+> - 不指向 `exam_project_year.id`，只存年份值
+> - 同一项目同一年度只有一条年度记录（`uk_project_year`），年份值足以唯一定位
+> - 不会误选到其他项目的年度，不产生循环引用
+> - 培训课程与考试批次解耦，不存在「同年多批次需精确指向」的场景，用关联 ID 属过度设计
+>
+> **用户实际能学到什么内容，与本字段无关。** 课程内容由课程版本经
+> `teaching_course_version_subject` 关联到年度科目后决定。同一个课程版本可同时挂在多个年度的
+> 科目下，教材未变时无需复制内容，只增加关联记录 —— 这正是「多年复用同一教材但展示为新年份」的实现方式。
+>
+> **取值与兜底**：只能选择本项目已有的年度（原型 T02）；允许为空，为空时前端按
+> 「报名中 > 最近未来年度 > 最近过去年度」兜底；所指年度被删除时按原型 S02 处理
+> （说明不可见并提供其他可见年度入口）。
 
 ### 3.2 `exam_project_year` 项目考试年度
 

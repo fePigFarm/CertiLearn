@@ -1,0 +1,12 @@
+# 依赖与构建产物
+node_modules/
+dist/
+dist-ssr/
+.vite/
+
+# 锁文件与自动生成文件
+pnpm-lock.yaml
+*.timestamp-*
+
+# 静态资源（不需要格式化）
+public/

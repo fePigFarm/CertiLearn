@@ -1,0 +1,16 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/exam/projects/{{project_id}}'
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('状态码为 200', () => pm.response.to.have.status(200));
+      const json = pm.response.json();
+      pm.test('业务码为 200', () => pm.expect(json.code).to.eql(200));
+      pm.test('详情字段与新建一致', () => {
+        pm.expect(json.data.name).to.eql('一级建造师-自动化测试');
+        pm.expect(json.data.code).to.eql(pm.collectionVariables.get('project_code'));
+        pm.expect(json.data.mainYear).to.eql(2026);
+      });

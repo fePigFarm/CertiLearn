@@ -1,5 +1,7 @@
 package com.certilearn.common.result;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 /**
  * 统一响应体，对应前端 {@code ApiResult} 接口。
  *
@@ -74,7 +76,7 @@ public class Result<T> implements java.io.Serializable {
 
     /**
      * 失败，按 {@link ResultCode} 取默认提示。
-     * <p>注意：{@code Result<Void>} 与 {@code Result<ExamProjectVO>} 不是同一个泛型类型，
+     * <p>注意：{@code Result<Void>} 与 {@code Result<ExamProjectAdminVO>} 不是同一个泛型类型，
      * 但方法返回的泛型由调用处推导，所以此处用 {@code <T>} 而非写死 Void。</p>
      */
     public static <T> Result<T> fail(ResultCode resultCode) {
@@ -115,7 +117,13 @@ public class Result<T> implements java.io.Serializable {
 
     /**
      * 是否成功。供调用方判断，避免到处写 {@code code == 200}。
+     *
+     * <p>标 {@link JsonIgnore} 的原因：Jackson 会把 {@code isXxx()} 形式的 getter
+     * 也当成属性序列化，导致响应体多出一个 {@code success} 字段。而前后端约定的响应结构
+     * 只有 {@code code} / {@code message} / {@code data} 三个字段，多出来的字段会让契约
+     * 与文档不一致。这只是给 Java 调用方用的便利方法，不属于协议的一部分。</p>
      */
+    @JsonIgnore
     public boolean isSuccess() {
         return this.code == ResultCode.SUCCESS.getCode();
     }

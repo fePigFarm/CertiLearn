@@ -1,0 +1,10 @@
+$kind: collection
+name: ExamProject Admin API
+description: 考试项目管理接口（ExamProjectAdminController）CRUD 测试，按 新建→分页查询→详情→修改→删除 顺序执行。
+variables:
+  - key: base_url
+    value: 'http://localhost:8080/api'
+  - key: project_id
+    value: ''
+  - key: project_code
+    value: ''
