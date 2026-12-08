@@ -1,0 +1,122 @@
+/**
+ * 教学运营后台的菜单配置。
+ *
+ * <h3>为什么把菜单做成数据，而不是直接写在模板里</h3>
+ * <p>菜单是「导航结构的唯一真相」，至少三处要用到：</p>
+ * <ul>
+ *   <li>侧边栏渲染（本文件的主要消费者）</li>
+ *   <li>面包屑：根据当前路由反查所在层级</li>
+ *   <li>将来的权限过滤：按后台账号的权限码过滤菜单项</li>
+ * </ul>
+ *
+ * <p>如果写在模板里，这三处就要各自维护一份，必然不同步。</p>
+ *
+ * <h3>为什么放在 utils 而不是 layouts</h3>
+ * <p>菜单数据不依赖任何项目内代码（只有字符串与路径），符合 boundaries 规则里
+ * {@code util} 的定义：「纯数据 / 纯函数」。放在 utils 下，{@code layout}、
+ * {@code view} 都能引用，而 layout 内部文件无法被 view 引用。</p>
+ *
+ * <h3>为什么用 available 字段而不是删掉未实现的项</h3>
+ * <p>让运营（以及三个月后的自己）看到「平台规划中有哪些模块、现在做到哪了」。
+ * 未实现的项渲染为禁用态，不可点击，但可见。</p>
+ */
+
+/** 单个菜单项 */
+export interface MenuItem {
+  /** 菜单标题 */
+  title: string
+  /** 一句话说明这个模块做什么，用于工作台卡片 */
+  desc: string
+  /** 路由路径。未实现时可为空 */
+  path?: string
+  /** 是否已实现。false 时渲染为禁用态 */
+  available: boolean
+}
+
+/** 菜单分组。同一 group 内的项归在同一个折叠面板下 */
+export interface MenuGroup {
+  /** 分组标题 */
+  title: string
+  /** 分组下的菜单项 */
+  items: MenuItem[]
+}
+
+/**
+ * 教学运营后台菜单。
+ *
+ * <p>顺序按业务流程排列：先考试体系（最上游的主数据），再教学体系，最后交易。</p>
+ */
+export const TEACHING_MENU: MenuGroup[] = [
+  {
+    title: '考试体系',
+    items: [
+      {
+        title: '考试项目',
+        desc: '维护职业资格考试项目、主推年度与展示状态',
+        path: '/teaching/exam/projects',
+        available: true,
+      },
+      { title: '考试年度', desc: '维护各项目每年的考试安排与报名状态', available: false },
+      { title: '考试科目', desc: '维护科目基础数据与年度科目快照', available: false },
+      { title: '专业', desc: '维护年度科目下的专业范围', available: false },
+    ],
+  },
+  {
+    title: '教学体系',
+    items: [
+      { title: '讲师', desc: '维护自营与外部合作讲师档案', available: false },
+      { title: '课程与版本', desc: '维护课程、课程版本与年度科目关联', available: false },
+      { title: '章节与课时', desc: '维护课程目录结构与课时', available: false },
+      { title: '视频资源', desc: '维护视频上传、封面与可播状态', available: false },
+    ],
+  },
+  {
+    title: '交易管理',
+    items: [
+      { title: '商品', desc: '维护单科与套餐商品、销售状态', available: false },
+      { title: '订单', desc: '查看订单、商品快照与支付记录', available: false },
+      { title: '退款处理', desc: '处理整单模拟退款与权益回收', available: false },
+    ],
+  },
+]
+
+/**
+ * 教学运营后台的根路径。
+ *
+ * <p>登录后默认跳这里，也是「首页」菜单项的目标。</p>
+ */
+export const TEACHING_HOME_PATH = '/teaching'
+
+/**
+ * 根据当前路径找到对应的菜单项。
+ *
+ * <p>用于两件事：</p>
+ * <ol>
+ *   <li>高亮当前菜单（{@code el-menu} 的 default-active 需要精确的 index）</li>
+ *   <li>面包屑：反查当前页在哪个分组下</li>
+ * </ol>
+ *
+ * <p>匹配策略是「最长前缀匹配」而不是全等：将来有详情页
+ * {@code /teaching/exam/projects/123} 时，也应高亮到「考试项目」。</p>
+ *
+ * @param path 当前路由路径
+ * @returns 命中的菜单项与其所属分组；未命中时返回 null
+ */
+export function findMenuItem(path: string): { group: MenuGroup; item: MenuItem } | null {
+  let best: { group: MenuGroup; item: MenuItem } | null = null
+  let bestLength = 0
+
+  for (const group of TEACHING_MENU) {
+    for (const item of group.items) {
+      if (!item.path) continue
+      // 前缀匹配：当前路径等于菜单路径，或以其加斜杠开头
+      const isMatch = path === item.path || path.startsWith(`${item.path}/`)
+      if (isMatch && item.path.length > bestLength) {
+        best = { group, item }
+        bestLength = item.path.length
+      }
+    }
+  }
+
+  return best
+}
