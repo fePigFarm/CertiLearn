@@ -2,8 +2,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { deleteExamYear, fetchExamYearPage } from '@/api/exam'
-import type { ExamProjectYearListQuery, ExamProjectYearVO } from '@/api/exam'
+import { deleteExamYear, fetchExamProjectDetail, fetchExamYearPage } from '@/api/exam'
+import type { ExamProjectVO, ExamProjectYearListQuery, ExamProjectYearVO } from '@/api/exam'
 import ExamYearFormDialog from '@/components/exam/ExamYearFormDialog.vue'
 import {
   DISPLAY_STATUS_OPTIONS,
@@ -15,17 +15,25 @@ import {
 } from '@/utils/dict'
 
 /**
- * 考试年度管理列表页（原型 T03）。
+ * 考试年度列表页。
  *
- * <h3>与考试项目页的关键差异：这是跨项目的平铺列表</h3>
- * <p>原型 T03 的列有「所属项目」，说明它展示的是<b>全部项目的年度</b>，
- * 不是某个项目下的子列表。所以：</p>
- * <ul>
- *   <li>项目用「关键字」模糊匹配名称或编码，而不是精确 ID</li>
- *   <li>支持从项目页带 {@code projectId} 跳进来做收窄，但那是可选的筛选条件</li>
- * </ul>
+ * <h3>同一个组件，两种形态</h3>
+ * <table border="1">
+ *   <caption>形态由路由决定</caption>
+ *   <tr><th></th><th>嵌套（从项目点进来）</th><th>平铺（左侧菜单）</th></tr>
+ *   <tr><td>路由</td>
+ *       <td>{@code /teaching/exam/projects/:projectId/years}</td>
+ *       <td>{@code /teaching/exam/years}</td></tr>
+ *   <tr><td>数据范围</td><td>固定为该项目</td><td>全部项目</td></tr>
+ *   <tr><td>项目名</td><td>页头显示，可返回项目列表</td><td>作为表格一列</td></tr>
+ *   <tr><td>项目筛选</td><td>无（已固定）</td><td>关键字匹配项目名/编码</td></tr>
+ *   <tr><td>新建时项目</td><td>锁定为当前项目</td><td>由用户选择</td></tr>
+ * </table>
  *
- * <h3>本页处理的三个容易忽略的点</h3>
+ * <p>两种形态共用列表、分页、删除逻辑，只有"范围从哪来"和"项目怎么呈现"
+ * 不同，所以做成一个组件而不是两份代码——避免两边的筛选与错误处理逐渐分叉。</p>
+ *
+ * <h3>三个容易忽略的点</h3>
  * <ol>
  *   <li><b>项目可能已删除</b>：{@code projectName} 为 null 时要给兜底文案，
  *       不能显示空白，否则运营会以为是数据丢失</li>
@@ -40,16 +48,27 @@ const route = useRoute()
 const router = useRouter()
 
 /**
- * 查询条件。与分页参数合并，避免两套状态互相不同步。
+ * 嵌套形态下固定的项目ID。
  *
- * <p>{@code projectId} 的初始值故意留空，由下面的 {@code watch} 从 URL
- * 统一填充——这样「首次进入」和「同路由切换项目」走同一条代码路径，
- * 不需要维护两处赋值逻辑。</p>
+ * <p>来自路由参数，不是筛选条件——所以不放进 {@code query}，
+ * 避免出现「筛选框和路径都声称能改项目」的两套真相。</p>
  */
+const routeProjectId = computed<string | null>(() => {
+  const raw = route.params.projectId
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : null
+})
+
+/** 是否嵌套形态 */
+const isScoped = computed(() => routeProjectId.value !== null)
+
+/** 当前项目的详情，用于页头标题与「主推」说明 */
+const project = ref<ExamProjectVO | null>(null)
+const projectLoading = ref(false)
+
+/** 查询条件。分页与筛选合并，避免两套状态互相不同步 */
 const query = reactive<ExamProjectYearListQuery>({
   pageNum: 1,
   pageSize: 10,
-  projectId: null,
   keyword: '',
   examYear: null,
   enrollmentStatus: null,
@@ -64,8 +83,25 @@ const total = ref(0)
 const dialogVisible = ref(false)
 const editingRow = ref<ExamProjectYearVO | null>(null)
 
-/** 是否处于「按项目筛选」状态，用于展示顶部提示条 */
-const filteringByProject = computed(() => Boolean(query.projectId))
+/** 加载当前项目（仅嵌套形态） */
+async function loadProject() {
+  const id = routeProjectId.value
+  if (!id) {
+    project.value = null
+    return
+  }
+  projectLoading.value = true
+  try {
+    project.value = await fetchExamProjectDetail(id)
+  } catch (err) {
+    // 项目不存在或已删除：不回退到平铺列表，而是明确告知。
+    // 静默切换形态会让运营以为自己点错了菜单
+    project.value = null
+    ElMessage.error(err instanceof Error ? err.message : '加载项目失败')
+  } finally {
+    projectLoading.value = false
+  }
+}
 
 /** 查询列表 */
 async function loadList() {
@@ -74,8 +110,9 @@ async function loadList() {
     const params: ExamProjectYearListQuery = {
       pageNum: query.pageNum,
       pageSize: query.pageSize,
-      // 空字符串会被后端当成"搜索空值"，统一转成 undefined 不传
-      projectId: query.projectId || undefined,
+      // 嵌套形态固定按路径上的项目过滤；平铺形态不传 projectId
+      projectId: routeProjectId.value ?? undefined,
+      // 空字符串会被后端当成「搜索空值」，统一转成 undefined 不传
       keyword: query.keyword?.trim() || undefined,
       examYear: query.examYear ?? undefined,
       enrollmentStatus: query.enrollmentStatus || undefined,
@@ -105,18 +142,13 @@ function handleSearch() {
   loadList()
 }
 
-/** 重置筛选条件。同时清掉 URL 上的 projectId，避免刷新后又回到筛选态 */
+/** 重置筛选条件（只清筛选，不动分页大小与项目范围） */
 function handleReset() {
-  query.projectId = null
   query.keyword = ''
   query.examYear = null
   query.enrollmentStatus = null
   query.displayStatus = null
   query.pageNum = 1
-  if (route.query.projectId) {
-    // replace 而非 push：重置筛选不该产生一条新的历史记录
-    router.replace({ query: {} })
-  }
   loadList()
 }
 
@@ -167,7 +199,7 @@ async function handleDelete(row: ExamProjectYearVO) {
     }
     loadList()
   } catch (err) {
-    // 后端在"存在年度科目"时返回 409，message 是具体原因。
+    // 后端在「存在年度科目」时返回 409，message 是具体原因。
     // 这里原样透出，比统一说「删除失败」有用得多
     ElMessage.error(err instanceof Error ? err.message : '删除失败')
   }
@@ -176,6 +208,12 @@ async function handleDelete(row: ExamProjectYearVO) {
 function handleSaved() {
   loadList()
 }
+
+/** 返回项目列表（仅嵌套形态显示该入口） */
+function backToProjects() {
+  router.push('/teaching/exam/projects')
+}
+
 /**
  * 格式化时间。
  *
@@ -199,30 +237,49 @@ function projectLabel(row: ExamProjectYearVO): string {
 }
 
 /**
- * 响应 URL 上 {@code projectId} 的变化。
+ * 页头标题。
  *
- * <p><b>为什么不能只 {@code onMounted(loadList)}</b>：从「一级建造师」点「查看年度」
- * 进入本页后，再退回项目列表、点「二级建造师」的「查看年度」，路由目标完全相同
- * （{@code /teaching/exam/years}），只是 query 变了。Vue Router 此时会
- * <b>复用同一个组件实例</b>，不会重新挂载，所以 {@code onMounted} 不会再次执行——
- * 结果就是页面仍停留在上一个项目的筛选结果上。</p>
- *
- * <p>用 {@code watch} 才能覆盖两种进入方式：首次挂载（immediate）
- * 与同路由不同 query。{@code initialized} 标记用来区分这两种情况——
- * 没有它的话，首次进入时 {@code nextId} 与初始的 {@code null} 相等会被判为
- * "没变化"而跳过，首屏就不会加载数据。</p>
+ * <p>嵌套形态要说出「是谁的年度」，否则页面和左侧菜单点进来长得一样，
+ * 运营无法确认自己在哪个项目下。</p>
  */
-const initialized = ref(false)
+const pageTitle = computed(() => {
+  if (!isScoped.value) return '项目考试年度'
+  if (!project.value) return projectLoading.value ? '加载中…' : '项目考试年度'
+  return `${project.value.name} · 考试年度`
+})
 
+/**
+ * 主推年度提示。
+ *
+ * <p><b>主推年度是营销语义，不是考试年度。</b>它只存年份值、不指向任何年度记录，
+ * 所以这里刻意分成两处显示，并明确写出「与下方年度列表无强制关系」——
+ * 否则运营会以为两者必须同时存在。</p>
+ */
+const mainYearHint = computed(() => {
+  const main = project.value?.mainYear
+  if (main === null || main === undefined) return '未设置主推年度'
+  return `主推年度 ${main}（营销展示用，与下方年度列表无强制关系）`
+})
+
+/**
+ * 监听路由变化（项目切换 + 形态切换）。
+ *
+ * <p>不能只用 {@code onMounted}：从「一级建造师」的年度页返回项目列表，
+ * 再点「二级建造师」的「查看年度」，路径参数变了但仍是同一个组件 ——
+ * Vue Router 会复用实例，不会重新挂载。</p>
+ *
+ * <p>{@code immediate: true} 让首次进入也走这条路径，避免两处初始化逻辑。</p>
+ */
 watch(
-  () => route.query.projectId,
-  (next) => {
-    const nextId = typeof next === 'string' && next.trim() ? next.trim() : null
-    // 非首次且值没变：可能是 reset 后自己触发的，跳过避免重复请求
-    if (initialized.value && nextId === query.projectId) return
-    initialized.value = true
-    query.projectId = nextId
+  () => routeProjectId.value,
+  () => {
+    // 切换项目时清掉筛选，否则上一个项目的年份条件会带过来
+    query.keyword = ''
+    query.examYear = null
+    query.enrollmentStatus = null
+    query.displayStatus = null
     query.pageNum = 1
+    loadProject()
     loadList()
   },
   { immediate: true },
@@ -234,28 +291,36 @@ watch(
     <el-card shadow="never">
       <template #header>
         <div class="card-header">
-          <span class="card-title">项目考试年度</span>
+          <div class="header-left">
+            <el-button v-if="isScoped" link class="back-link" @click="backToProjects">
+              ← 返回考试项目
+            </el-button>
+            <span class="card-title">{{ pageTitle }}</span>
+          </div>
           <el-button type="primary" @click="handleCreate">新建年度</el-button>
         </div>
       </template>
 
-      <!-- 从项目页跳进来时的提示 -->
-      <el-alert
-        v-if="filteringByProject"
-        type="info"
-        :closable="false"
-        show-icon
-        class="project-filter-tip"
-        title="当前按所属项目筛选"
-      >
-        <template #default>
-          <span>正在查看单个项目的年度。点击「重置」可查看全部项目的年度。</span>
-        </template>
-      </el-alert>
+      <!-- 嵌套形态：说明当前项目与主推年度 -->
+      <div v-if="isScoped" class="scope-bar">
+        <div class="scope-main">
+          <span class="scope-label">当前项目</span>
+          <span class="scope-value">
+            {{ project?.name ?? '—' }}
+            <span v-if="project?.code" class="scope-code">（{{ project.code }}）</span>
+          </span>
+        </div>
+        <el-tooltip
+          content="主推年度是运营希望对外展示的年份，仅存年份值，不指向某条年度记录。它可以与下方任何年度都不相同。"
+          placement="top"
+        >
+          <span class="main-year-hint">{{ mainYearHint }}</span>
+        </el-tooltip>
+      </div>
 
       <!-- 筛选区 -->
       <el-form :inline="true" class="filter-form" @submit.prevent="handleSearch">
-        <el-form-item label="关键字">
+        <el-form-item v-if="!isScoped" label="关键字">
           <el-input
             v-model="query.keyword"
             placeholder="项目名称或编码"
@@ -318,16 +383,21 @@ watch(
 
       <!-- 表格 -->
       <el-table v-loading="loading" :data="list" border stripe style="width: 100%">
-        <el-table-column label="考试年度" width="140" align="center">
+        <el-table-column label="考试年度" width="150" align="center">
           <template #default="{ row }">
             <span class="year-cell">{{ row.examYear }} 年</span>
-            <el-tag v-if="row.isMainYear" size="small" type="primary" class="main-year-tag">
-              主推
-            </el-tag>
+            <el-tooltip
+              v-if="row.isMainYear"
+              content="该年份与项目的主推年度数值相同，仅用于标识展示重点"
+              placement="top"
+            >
+              <el-tag size="small" type="primary" class="main-year-tag">主推</el-tag>
+            </el-tooltip>
           </template>
         </el-table-column>
 
-        <el-table-column label="所属项目" min-width="200" show-overflow-tooltip>
+        <!-- 平铺形态才需要「所属项目」列；嵌套形态整表都是同一个项目 -->
+        <el-table-column v-if="!isScoped" label="所属项目" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
             <span :class="{ 'project-deleted': !row.projectName }">{{ projectLabel(row) }}</span>
           </template>
@@ -365,8 +435,10 @@ watch(
         </el-table-column>
 
         <template #empty>
-          <el-empty description="暂无考试年度">
-            <el-button type="primary" @click="handleCreate">新建第一个年度</el-button>
+          <el-empty :description="isScoped ? '该项目还没有年度' : '暂无考试年度'">
+            <el-button type="primary" @click="handleCreate">
+              {{ isScoped ? '为该项目新建年度' : '新建第一个年度' }}
+            </el-button>
           </el-empty>
         </template>
       </el-table>
@@ -386,11 +458,12 @@ watch(
       </div>
     </el-card>
 
-    <!-- 新增 / 编辑弹窗 -->
+    <!-- 新增 / 编辑弹窗。嵌套形态下锁定项目，不允许改成别的项目 -->
     <ExamYearFormDialog
       v-model:visible="dialogVisible"
       :row="editingRow"
-      :preset-project-id="query.projectId"
+      :locked-project-id="routeProjectId"
+      :locked-project-label="project?.name ?? null"
       @success="handleSaved"
     />
   </div>
@@ -403,13 +476,52 @@ watch(
   justify-content: space-between;
 }
 
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.back-link {
+  font-size: 13px;
+}
+
 .card-title {
   font-size: 16px;
   font-weight: 600;
 }
 
-.project-filter-tip {
+/* 嵌套形态的项目说明条：把「当前项目」和「主推年度」分开表达 */
+.scope-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 10px 14px;
   margin-bottom: 16px;
+  background-color: var(--el-fill-color-lighter);
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.scope-label {
+  color: var(--el-text-color-secondary);
+  margin-right: 6px;
+}
+
+.scope-value {
+  font-weight: 600;
+}
+
+.scope-code {
+  font-weight: 400;
+  color: var(--el-text-color-secondary);
+}
+
+.main-year-hint {
+  color: var(--el-text-color-secondary);
+  cursor: help;
+  border-bottom: 1px dashed var(--el-border-color);
 }
 
 .filter-form {

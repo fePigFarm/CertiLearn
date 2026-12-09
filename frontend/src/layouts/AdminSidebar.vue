@@ -25,11 +25,16 @@ const router = useRouter()
 /**
  * 当前应该高亮的菜单路径。
  *
- * <p>用 {@link findMenuItem} 反查而不是直接用 {@code route.path}：
- * 详情页 {@code /teaching/exam/projects/123} 应当高亮到「考试项目」
- * （菜单项的 index 是 {@code /teaching/exam/projects}）。</p>
+ * <p>优先读路由 meta 上的 {@code menuPath}：嵌套路由（如
+ * {@code /teaching/exam/projects/:id/years}）的路径以 {@code exam/projects} 开头，
+ * 单靠前缀匹配会把「考试年度」误高亮成「考试项目」。</p>
+ *
+ * <p>没有 {@code menuPath} 时退回 {@link findMenuItem} 的前缀反查，
+ * 详情页 {@code /teaching/exam/projects/123} 仍能正确高亮到「考试项目」。</p>
  */
 const activeMenu = computed(() => {
+  const declared = route.meta.menuPath
+  if (typeof declared === 'string') return declared
   const found = findMenuItem(route.path)
   return found?.item.path ?? route.path
 })

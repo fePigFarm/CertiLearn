@@ -38,11 +38,15 @@ const props = defineProps<{
   /** 编辑时传入当前行数据；新增时为 null */
   row: ExamProjectYearVO | null
   /**
-   * 预设的项目ID。
+   * 锁定的项目ID。
    *
-   * <p>从项目列表「查看年度」跳进来时带上，让新建表单预选好项目。</p>
+   * <p>从「某个项目的年度页」进入时传入：项目范围已由路由确定，
+   * 表单不允许改成别的项目，直接显示为只读文本。
+   * 从平铺列表进入时为 null，由用户自由选择。</p>
    */
-  presetProjectId?: string | null
+  lockedProjectId?: string | null
+  /** 锁定项目的显示名称，仅在 {@code lockedProjectId} 有值时使用 */
+  lockedProjectLabel?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -125,6 +129,9 @@ async function loadProjects() {
  */
 const projectDeleted = computed(() => props.row !== null && !props.row.projectName)
 
+/** 项目是否锁定（从某个项目的年度页进入） */
+const projectLocked = computed(() => Boolean(props.lockedProjectId))
+
 /**
  * 弹窗打开时同步数据。
  *
@@ -134,19 +141,25 @@ const projectDeleted = computed(() => props.row !== null && !props.row.projectNa
 watch(visible, (open) => {
   if (!open) return
 
-  loadProjects()
+  // 项目锁定时不需要候选列表，省一次请求
+  if (!projectLocked.value) loadProjects()
 
   if (props.row) {
     // 编辑：逐字段赋值。不整体 Object.assign，因为 row 里含 id / createdAt
     // / enrollmentStatusLabel 等表单不需要的字段，塞进来会污染提交体
-    // 项目已删除时清空 projectId，强制用户重新选择（见 projectDeleted 说明）
-    form.projectId = projectDeleted.value ? '' : props.row.projectId
+    //
+    // projectId 一律用记录自身的值，而不是路由上的——
+    // 万一两者不一致，用路由值会把这条记录挪到别的项目。
+    // 项目已删除时下拉框里没有它，非锁定态清空强制重选（见 projectDeleted）；
+    // 锁定态没有下拉框可选，保留原值让后端的 404「考试项目不存在」成为出口。
+    form.projectId = projectDeleted.value && !projectLocked.value ? '' : props.row.projectId
     form.examYear = props.row.examYear
     form.enrollmentStatus = props.row.enrollmentStatus
     form.displayStatus = props.row.displayStatus
     form.description = props.row.description ?? ''
   } else {
-    form.projectId = props.presetProjectId ?? ''
+    // 锁定时用路由上的项目；未锁定时留空由用户选
+    form.projectId = props.lockedProjectId ?? ''
     form.examYear = new Date().getFullYear()
     form.enrollmentStatus = ENROLLMENT_STATUS.NOT_STARTED
     form.displayStatus = DISPLAY_STATUS.ENABLED
@@ -209,32 +222,40 @@ function handleCancel() {
   >
     <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
       <el-form-item label="所属项目" prop="projectId">
-        <el-select
-          v-model="form.projectId"
-          filterable
-          :loading="projectLoading"
-          placeholder="请选择考试项目"
-          style="width: 100%"
-        >
-          <el-option
-            v-for="item in projectOptions"
-            :key="item.id"
-            :label="item.code ? `${item.name}（${item.code}）` : item.name"
-            :value="item.id"
+        <!-- 锁定态：项目由路由确定，只读展示，不允许改成别的项目 -->
+        <template v-if="projectLocked">
+          <span class="locked-project">{{ lockedProjectLabel ?? '当前项目' }}</span>
+          <div class="field-hint">从该项目年度页进入，所属项目不可更改</div>
+        </template>
+
+        <template v-else>
+          <el-select
+            v-model="form.projectId"
+            filterable
+            :loading="projectLoading"
+            placeholder="请选择考试项目"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in projectOptions"
+              :key="item.id"
+              :label="item.code ? `${item.name}（${item.code}）` : item.name"
+              :value="item.id"
+            />
+          </el-select>
+          <el-alert
+            v-if="projectDeleted"
+            type="warning"
+            :closable="false"
+            show-icon
+            class="deleted-tip"
+            title="原所属项目已被删除"
+            description="该项目已不在项目列表中，无法继续归属。请重新选择一个项目后再保存。"
           />
-        </el-select>
-        <el-alert
-          v-if="projectDeleted"
-          type="warning"
-          :closable="false"
-          show-icon
-          class="deleted-tip"
-          title="原所属项目已被删除"
-          description="该项目已不在项目列表中，无法继续归属。请重新选择一个项目后再保存。"
-        />
-        <div v-else-if="isEdit" class="field-hint">
-          已有年度科目引用时不能更换项目，后端会拦下并提示
-        </div>
+          <div v-else-if="isEdit" class="field-hint">
+            已有年度科目引用时不能更换项目，后端会拦下并提示
+          </div>
+        </template>
       </el-form-item>
 
       <el-form-item label="考试年度" prop="examYear">
@@ -295,5 +316,11 @@ function handleCancel() {
 
 .deleted-tip {
   margin-top: 4px;
+}
+
+/* 锁定态的项目名：与输入框视觉对齐，但明确不可编辑 */
+.locked-project {
+  font-weight: 500;
+  line-height: 32px;
 }
 </style>

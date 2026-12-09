@@ -29,12 +29,21 @@ const route = useRoute()
 /**
  * 面包屑。
  *
- * <p>结构固定为「工作台 / 分组 / 页面」。首页本身不需要面包屑。</p>
+ * <p>结构固定为「工作台 / 分组 / 页面」。</p>
+ *
+ * <p>优先用路由 meta 上的 {@code menuPath} 反查分组与菜单项：
+ * 嵌套路由 {@code /teaching/exam/projects/:id/years} 的路径以
+ * {@code exam/projects} 开头，直接按 path 前缀匹配会错认成「考试项目」。
+ * {@code breadcrumbTail} 用于把末级标题换成更精确的说法（如「项目考试年度」）。</p>
  */
 const breadcrumb = computed(() => {
-  const found = findMenuItem(route.path)
+  const menuPath = route.meta.menuPath
+  const lookupPath = typeof menuPath === 'string' ? menuPath : route.path
+  const found = findMenuItem(lookupPath)
   if (!found) return []
-  return [found.group.title, found.item.title]
+  const tail = route.meta.breadcrumbTail
+  const lastTitle = typeof tail === 'string' ? tail : found.item.title
+  return [found.group.title, lastTitle]
 })
 
 /** 是否在后台首页（首页不显示面包屑） */

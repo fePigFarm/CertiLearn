@@ -115,14 +115,15 @@ function handleEdit(row: ExamProjectVO) {
 }
 
 /**
- * 跳转到该项目的年度列表（原型 T02 的「查看年度」）。
+ * 跳转到该项目的年度列表（原型 T02 → T03 的嵌套关系）。
  *
- * <p>带上 {@code projectId} 作为查询参数，年度页读它作为初始筛选。
- * 用 query 而不是新路由：年度页本身是跨项目的平铺列表，
- * 「按项目筛选」只是它的一个筛选状态，不该为它定义一个独立路径。</p>
+ * <p>用路径参数 {@code /teaching/exam/projects/:id/years} 而不是 query：
+ * 「某个项目的年度」在语义上是项目的子资源，年度页据此渲染成
+ * 「该项目专属视图」——页头显示项目名、隐藏「所属项目」列、新建时锁定项目。
+ * 若用 query 表达，页面无法区分「从项目进来」和「主动筛选」，只能退化成一个提示条。</p>
  */
 function handleViewYears(row: ExamProjectVO) {
-  router.push({ path: '/teaching/exam/years', query: { projectId: row.id } })
+  router.push({ name: 'teaching-exam-project-years', params: { projectId: row.id } })
 }
 
 /** 删除，带二次确认 */

@@ -47,6 +47,23 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '考试项目' },
       },
       {
+        /**
+         * 某个项目的年度（原型 T03 的嵌套形态）。
+         *
+         * <p>与下面的平铺页共用同一个组件，靠路由参数区分形态。
+         * {@code menuPath} 让侧边栏高亮仍然落在「考试年度」上——
+         * 否则因为路径以 {@code exam/projects} 开头，会被误判成高亮「考试项目」。</p>
+         */
+        path: 'exam/projects/:projectId/years',
+        name: 'teaching-exam-project-years',
+        component: () => import('@/views/teaching/exam/YearListView.vue'),
+        meta: {
+          title: '项目考试年度',
+          menuPath: '/teaching/exam/years',
+          breadcrumbTail: '项目考试年度',
+        },
+      },
+      {
         path: 'exam/years',
         name: 'teaching-exam-years',
         component: () => import('@/views/teaching/exam/YearListView.vue'),
