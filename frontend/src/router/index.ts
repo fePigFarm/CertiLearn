@@ -46,6 +46,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/teaching/exam/ProjectListView.vue'),
         meta: { title: '考试项目' },
       },
+      {
+        path: 'exam/years',
+        name: 'teaching-exam-years',
+        component: () => import('@/views/teaching/exam/YearListView.vue'),
+        meta: { title: '考试年度' },
+      },
     ],
   },
 

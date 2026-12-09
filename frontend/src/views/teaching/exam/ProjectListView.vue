@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { deleteExamProject, fetchExamProjectPage } from '@/api/exam'
 import type { ExamProjectListQuery, ExamProjectVO } from '@/api/exam'
@@ -32,6 +33,8 @@ const query = reactive<ExamProjectListQuery>({
   status: null,
   mainYear: null,
 })
+
+const router = useRouter()
 
 const loading = ref(false)
 const list = ref<ExamProjectVO[]>([])
@@ -109,6 +112,17 @@ function handleCreate() {
 function handleEdit(row: ExamProjectVO) {
   editingRow.value = row
   dialogVisible.value = true
+}
+
+/**
+ * 跳转到该项目的年度列表（原型 T02 的「查看年度」）。
+ *
+ * <p>带上 {@code projectId} 作为查询参数，年度页读它作为初始筛选。
+ * 用 query 而不是新路由：年度页本身是跨项目的平铺列表，
+ * 「按项目筛选」只是它的一个筛选状态，不该为它定义一个独立路径。</p>
+ */
+function handleViewYears(row: ExamProjectVO) {
+  router.push({ path: '/teaching/exam/years', query: { projectId: row.id } })
 }
 
 /** 删除，带二次确认 */
@@ -239,8 +253,9 @@ onMounted(loadList)
         <el-table-column prop="updatedAt" label="更新时间" width="150">
           <template #default="{ row }">{{ formatTime(row.updatedAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="140" fixed="right" align="center">
+        <el-table-column label="操作" width="200" fixed="right" align="center">
           <template #default="{ row }">
+            <el-button link type="primary" @click="handleViewYears(row)">查看年度</el-button>
             <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
             <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
           </template>
