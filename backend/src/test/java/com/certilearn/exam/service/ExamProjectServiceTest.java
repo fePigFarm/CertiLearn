@@ -5,10 +5,12 @@ import com.certilearn.common.result.PageResult;
 import com.certilearn.exam.dto.ExamProjectQuery;
 import com.certilearn.exam.dto.ExamProjectSaveDTO;
 import com.certilearn.exam.vo.admin.ExamProjectAdminVO;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -26,6 +28,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 这里要验证的是"业务规则在真实数据库上是否成立"。</p>
  *
  * <p>{@code @Transactional} 让每个测试方法结束后回滚，不污染开发库。</p>
+ *
+ * <h3>为什么每个测试前还要清空 exam_project</h3>
+ * <p>回滚只能清掉<b>本测试插入</b>的数据，清不掉开发库里已有的行。
+ * 而分页类断言写的是绝对条数（total = 15、关键字匹配 1 条），
+ * 只要库里有历史数据就会失败——例如手工建的「注册安全工程师」会让
+ * {@code pageByKeyword("安全")} 查到 2 条。</p>
+ *
+ * <p>用 {@code @BeforeEach} + {@code DELETE}（而非 {@code TRUNCATE}）：
+ * {@code TRUNCATE} 会隐式提交，破坏 {@code @Transactional} 回滚；
+ * {@code DELETE} 在测试事务内执行，结束后随事务回滚，不污染开发库。
+ * 走 {@link JdbcTemplate} 是为了绕开 MyBatis 的 {@code BlockAttackInnerInterceptor}
+ * ——无 WHERE 的 Mapper 删除会被它拦下。</p>
  */
 @SpringBootTest
 @Transactional
@@ -33,6 +47,14 @@ class ExamProjectServiceTest {
 
     @Autowired
     private ExamProjectService examProjectService;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void clearExamProject() {
+        jdbc.update("DELETE FROM exam_project");
+    }
 
     // =====================================================================
     // 新增

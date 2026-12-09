@@ -52,8 +52,10 @@ CREATE TABLE IF NOT EXISTS `exam_project_year`
     `created_at`        datetime(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
     `updated_at`        datetime(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
     `deleted`           tinyint         NOT NULL DEFAULT 0 COMMENT '逻辑删除：0-未删除，1-已删除',
+    `active_unique`     tinyint GENERATED ALWAYS AS (CASE WHEN `deleted` = 0 THEN 1 ELSE NULL END) VIRTUAL
+                        COMMENT '仅未删除记录参与年度唯一约束；应用不写入',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_project_year` (`project_id`, `exam_year`),
+    UNIQUE KEY `uk_project_year` (`project_id`, `exam_year`, `active_unique`),
     KEY `idx_exam_year` (`exam_year`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
