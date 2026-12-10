@@ -1,0 +1,54 @@
+# Docker 构建上下文排除清单
+#
+# 作用：docker build 会把构建上下文整个打包发给 daemon。
+# 本仓库未排除时约 245MB，其中 frontend/node_modules 占 231MB，
+# 每次构建都要多传这些体积，且会把宿主机平台的依赖复制进镜像。
+#
+# 特别注意 frontend/node_modules 与 frontend/dist：
+# 若它们被复制进构建阶段，会覆盖容器内 pnpm install 的结果。
+# 开发机是 darwin/arm64、构建机是 linux/amd64 时，
+# esbuild、rollup 等含原生二进制的包会因平台不匹配而失败或产出异常。
+
+# ---- 依赖与构建产物 ----
+**/node_modules
+backend/target
+frontend/dist
+frontend/dist-ssr
+frontend/.vite
+frontend/output
+
+# ---- 版本控制 ----
+.git
+.gitignore
+
+# ---- 编辑器与 IDE ----
+.vscode
+.idea
+.cursor
+*.iml
+*.swp
+*.swo
+
+# ---- 运行时产物 ----
+**/uploads
+**/logs
+*.log
+
+# ---- 本地配置（不进镜像，运行时注入）----
+.env.local
+.env.*.local
+**/application-local.yml
+**/application-local.yaml
+**/application-local.properties
+
+# ---- 文档与无关文件（不参与构建）----
+docs
+postman
+.postman
+scripts
+README.md
+LICENSE
+
+# ---- 系统文件 ----
+.DS_Store
+Thumbs.db
