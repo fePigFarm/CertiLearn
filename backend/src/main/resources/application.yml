@@ -1,57 +1,98 @@
 # ---------------------------------------------------------------------------
 # CertiLearn 后端公共配置
 # 本地私有配置请放到 application-local.yml（已被 .gitignore 忽略）
+#
+# 配置加载顺序（后加载的覆盖先加载的）：
+#   application.yml → application-{profile}.yml → application-local.yml
+# 也就是说，本文件里的值可以被 application-dev.yml / application-prod.yml 覆盖。
 # ---------------------------------------------------------------------------
 server:
+  # HTTP 监听端口。dev/prod profile 里可以各自覆盖
   port: 8080
   servlet:
+    # 全局路径前缀：Controller 写 /exam/projects，实际访问是 /api/exam/projects
+    # 注意：Controller 上不要再写 /api，否则会变成 /api/api/...
     context-path: /api
     encoding:
+      # 请求与响应的字符编码，force=true 表示强制覆盖客户端声明的编码
       charset: UTF-8
       force: true
+  # 优雅停机：收到停止信号后先拒绝新请求，等处理中的请求结束（最长见下面的 timeout-per-shutdown-phase）
   shutdown: graceful
 
 spring:
   application:
+    # 应用名，出现在日志、链路追踪、Actuator 标识中
     name: certilearn-server
   profiles:
+    # 默认激活的环境。可用 --spring.profiles.active=prod 或环境变量覆盖
     active: dev
   jackson:
+    # 全局日期格式。LocalDateTime 等类型序列化时使用
+    # 单个字段想用别的格式，可在字段上加 @JsonFormat(pattern = "...")
     date-format: yyyy-MM-dd HH:mm:ss
+    # 时区。不设时 Jackson 用 UTC，接口时间会比北京时间少 8 小时
     time-zone: GMT+8
     # always：即使字段为 null 也输出。保证响应体形状固定为 {code, message, data}，
     # 前端无需判断字段是否存在。若改为 non_null，data 为 null 时该字段会被省略。
     default-property-inclusion: always
   lifecycle:
+    # 优雅停机的最长等待时间。超过这个时间，未完成的请求会被强制中断。
+    # 必须小于容器/编排系统给你的停止宽限期（K8s 默认 30s），否则会被 SIGKILL
     timeout-per-shutdown-phase: 20s
   servlet:
     multipart:
+      # 单个文件的大小上限
       max-file-size: 20MB
+      # 整个请求（含所有文件和表单字段）的大小上限，必须 >= max-file-size
       max-request-size: 50MB
 
 # MyBatis-Plus
 mybatis-plus:
+  # XML 映射文件位置。classpath*: 带星号表示扫描所有 jar 和目录，
+  # 少了星号时打成 jar 包后可能扫不到
   mapper-locations: classpath*:/mapper/**/*.xml
+  # 实体类别名包。配置后 XML 里的 resultType 可以只写类名，不用写全限定名
   type-aliases-package: com.certilearn.**.entity
   configuration:
+    # 数据库下划线列名 → Java 驼峰属性名（project_id → projectId）
+    # 只对「自动映射」生效；手写 resultMap 或列别名时不依赖它
+    # 默认值是 false，所以必须显式开启，关掉后字段会静默变成 null
     map-underscore-to-camel-case: true
+    # MyBatis 二级缓存。关闭是因为它会跨 SqlSession 缓存数据，
+    # 多实例部署时无法互相通知失效，容易读到脏数据；本项目用 Redis 做缓存
     cache-enabled: false
   global-config:
+    # 关闭启动时打印的 MyBatis-Plus 字符画 banner
     banner: false
     db-config:
+      # 主键生成策略：
+      #   assign_id    雪花算法（本项目）
+      #   auto         数据库自增
+      #   assign_uuid  32 位 UUID 字符串
+      # 雪花 ID 是 19 位 Long，超过 JS 安全整数范围，返回前端要转字符串
       id-type: assign_id
+      # 逻辑删除字段名。实体上标 @TableLogic 后，delete 会变成 UPDATE deleted=1，
+      # 查询会自动追加 deleted=0（仅对 BaseMapper 方法生效，手写 SQL 要自己写条件）
       logic-delete-field: deleted
+      # 已删除的标记值
       logic-delete-value: 1
+      # 未删除的标记值
       logic-not-delete-value: 0
 
 # 接口文档
 springdoc:
   api-docs:
+    # 是否生成 OpenAPI JSON。生产环境建议关闭，避免暴露全部接口清单
     enabled: true
+    # OpenAPI 描述文件的访问路径（叠加 context-path 后是 /api/v3/api-docs）
     path: /v3/api-docs
   swagger-ui:
+    # Swagger UI 页面路径（叠加 context-path 后是 /api/swagger-ui.html）
     path: /swagger-ui.html
+    # 页面上的标签按字母排序
     tags-sorter: alpha
+    # 每个标签下的接口按 HTTP 方法排序（GET → POST → PUT → DELETE），而不是按代码顺序
     operations-sorter: method
 
 # 业务配置（按需补充）
@@ -65,5 +106,7 @@ certilearn:
 
 logging:
   level:
+    # 所有日志的默认级别。可取值：trace < debug < info < warn < error
     root: info
+    # 本项目包的日志级别。dev 下放开 debug，方便看业务细节
     com.certilearn: debug

@@ -1,39 +1,78 @@
 # ---------------------------------------------------------------------------
-# 开发环境配置
+# 开发环境配置（profile = dev，由 application.yml 的 spring.profiles.active 激活）
+#
+# 这里的值会覆盖 application.yml 里的同名配置。
+# 本文件只放「仅开发环境需要/不同」的项，公共项留在 application.yml。
 # ---------------------------------------------------------------------------
 server:
+  # 覆盖公共配置里的端口。本机同时跑多个服务时改这里即可
   port: 8080
 
 spring:
   datasource:
+    # JDBC 驱动类名。MySQL 8 用 com.mysql.cj.jdbc.Driver（旧的 com.mysql.jdbc.Driver 已废弃）
     driver-class-name: com.mysql.cj.jdbc.Driver
+    # 数据库连接串，参数含义：
+    #   useUnicode + characterEncoding=utf8  中文不乱码
+    #   useSSL=false                         本地不加密（生产环境应启用）
+    #   allowPublicKeyRetrieval=true         MySQL 8 用 caching_sha2_password 认证时需要
+    #   serverTimezone=Asia/Shanghai         时区，避免 DATETIME 差 8 小时
     url: jdbc:mysql://localhost:3306/certilearn?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+    # 本地 root 无密码。注意：不要把这个习惯带到生产环境，prod 用环境变量注入
     username: root
     password: ""
+    # HikariCP 连接池 —— 它是 JVM 与 MySQL 之间的连接复用池，
+    # 限制的是「同一时刻最多多少条连接在操作数据库」，不是请求总数
     hikari:
+      # 最小空闲连接数。池里常驻 2 条，避免每次请求都重新握手
       minimum-idle: 2
+      # 最大连接数，也是并发访问数据库的天花板。
+      # 第 11 个需要查库的请求会排队；数据库连接远比线程昂贵，所以这个值应该远小于 Tomcat 线程数
       maximum-pool-size: 10
+      # 借连接的等待超时（毫秒）。超过才抛 "Connection is not available"
+      # 注意 Hikari 这几项都是纯数字，单位固定为毫秒；Redis 的 timeout 可以写 "3000ms" 这种带单位形式
       connection-timeout: 30000
+      # 空闲连接超过这个时间（毫秒）被回收，10 分钟
+      # 必须小于 MySQL 的 wait_timeout（默认 8 小时），否则会拿到已被服务端关掉的连接
       idle-timeout: 600000
+      # 连接的最大存活时间（毫秒），30 分钟。
+      # 到点强制重建，用于避开 MySQL/中间件侧的连接超时，以及 DNS 变更
       max-lifetime: 1800000
 
   data:
     redis:
       host: localhost
       port: 6379
+      # Redis 的逻辑库编号（0~15）。不同项目用不同库可以避免 key 冲突
       database: 0
+      # 命令执行超时。超时后抛异常，本项目会走缓存降级逻辑
       timeout: 3000ms
       lettuce:
         pool:
+          # ⚠️ 以下 3 项当前【不生效】：项目没有引入 commons-pool2，
+          #    Spring Boot 检测不到该依赖时不会创建连接池，一直用单条共享连接。
+          #    如需真正启用连接池，要先加依赖：
+          #      org.apache.commons:commons-pool2
+          #    学习阶段单连接足够，暂不引入。
+          # 池中最大连接数
           max-active: 8
+          # 最大空闲连接数
           max-idle: 8
+          # 最小空闲连接数，0 表示空闲时全部释放
           min-idle: 0
 
 mybatis-plus:
   configuration:
+    # 把执行的 SQL 和参数打印到控制台：
+    #   StdOutImpl  直接 System.out，最简单
+    #   Slf4jImpl   走日志框架，可配合 logging.level 精细控制（生产环境用这个）
+    # 只在 dev 打开，生产环境打印 SQL 会严重拖慢性能并泄露数据
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 logging:
   level:
+    # 本项目的日志级别，dev 用 debug 便于看业务细节和 SQL
     com.certilearn: debug
+    # Spring JDBC 的日志级别。debug 会打印每条 SQL 的执行过程，
+    # 与上面的 StdOutImpl 有部分重复，只想看一份时可以关掉这个
     org.springframework.jdbc.core: debug
