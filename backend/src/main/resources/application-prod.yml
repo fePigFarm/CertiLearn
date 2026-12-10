@@ -1,46 +1,80 @@
 # ---------------------------------------------------------------------------
-# 生产环境配置
-# 所有敏感信息通过环境变量注入，不要在此文件硬编码
+# 生产环境配置（profile = prod）
+#
+# 启动方式：--spring.profiles.active=prod 或环境变量 SPRING_PROFILES_ACTIVE=prod
+#
+# 约定：所有敏感信息通过环境变量注入，不要在此文件硬编码。
+# 语法 ${VAR:默认值} 表示「取环境变量 VAR，取不到则用冒号后的默认值」。
+# 冒号后留空（如 ${REDIS_PASSWORD:}）表示默认为空字符串。
+# 没有写默认值（如 ${DB_URL}）表示该变量必须提供，缺失会导致启动失败 —— 这是刻意的，
+# 让配置缺失在启动时就暴露，而不是运行时连错库。
 # ---------------------------------------------------------------------------
 server:
+  # 端口。容器化部署时通常由编排系统通过 SERVER_PORT 注入
   port: ${SERVER_PORT:8080}
 
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
+    # 连接串必须包含生产库的完整参数（时区、字符集、SSL），
+    # 通常形如 jdbc:mysql://<host>:3306/certilearn?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=true
     url: ${DB_URL}
+    # 数据库账号。生产环境应使用最小权限账号，不要用 root
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
+      # 最小空闲连接数。生产默认 5，保证突发流量来时不用临时建连
       minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      # 最大连接数。生产默认 20。
+      # 注意：多实例部署时，所有实例的池大小之和不能超过 MySQL 的 max_connections（默认 151）
       maximum-pool-size: ${DB_POOL_MAX_SIZE:20}
+      # 借连接等待超时（毫秒）。生产给 30 秒，宁可让用户等也不轻易报错
       connection-timeout: 30000
+      # 空闲连接回收时间（毫秒），10 分钟。必须小于 MySQL 的 wait_timeout（默认 8 小时）
       idle-timeout: 600000
+      # 连接最长存活时间（毫秒），30 分钟。到点强制重建，避开服务端超时和 DNS 变更
       max-lifetime: 1800000
 
   data:
     redis:
+      # Redis 地址。单机写 host，集群/哨兵需要换成 spring.data.redis.cluster / sentinel 配置
       host: ${REDIS_HOST}
       port: ${REDIS_PORT:6379}
+      # 密码默认为空字符串。生产环境必须设置，否则任何人都能连
       password: ${REDIS_PASSWORD:}
+      # 逻辑库编号（0~15）。不同业务用不同库可以隔离 key 前缀
       database: ${REDIS_DATABASE:0}
+      # 命令超时。必须设置，否则 Redis 卡住时会拖住整个请求线程
       timeout: 3000ms
+      # 说明：这里没有配置 lettuce.pool，因为项目未引入 commons-pool2，
+      # 配了也不生效。当前使用单条共享连接，对单机小流量够用。
+      # 若将来 QPS 上来需要连接池，先加依赖 org.apache.commons:commons-pool2 再配。
 
+# 接口文档。生产环境默认关闭，避免把全部接口清单和参数结构暴露给外部
 springdoc:
   api-docs:
+    # 通过 API_DOCS_ENABLED=true 可临时打开（例如排查线上接口问题时）
     enabled: ${API_DOCS_ENABLED:false}
   swagger-ui:
+    # UI 页面同样由这个开关控制，保持与 api-docs 一致
     enabled: ${API_DOCS_ENABLED:false}
 
 certilearn:
   security:
+    # 生产环境默认开启鉴权。这是「安全默认值」：忘记配置时宁可拦住请求，
+    # 也不要让接口裸奔。等认证模块真正实现后再依赖它
     enabled: ${SECURITY_ENABLED:true}
   file:
+    # 文件存储根目录。容器部署时应挂载持久化卷，否则重启后上传的文件会丢失
     local-storage-path: ${FILE_STORAGE_PATH:/data/certilearn/uploads}
 
 logging:
   level:
+    # 生产环境全局 info。debug 会打印大量细节，严重影响性能并可能泄露敏感数据
     root: info
+    # 本项目包也用 info，排查问题时可通过日志级别动态调整，不要直接改成 debug 上线
     com.certilearn: info
   file:
+    # 日志输出到文件（同时仍会输出到控制台）。
+    # 容器部署时建议把该目录挂到卷上，或改为输出到 stdout 由日志采集器收集
     name: ${LOG_FILE_PATH:/data/certilearn/logs/certilearn-server.log}

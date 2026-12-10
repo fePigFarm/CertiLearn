@@ -2,7 +2,7 @@
 
 > 文档目的：约定 CertiLearn 前后端接口的通用规范与各业务模块接口清单。
 > 适用范围：前端、后端。
-> 最后更新：2026-12-03
+> 最后更新：2026-12-09
 
 ## 1. 基础约定
 
@@ -98,8 +98,33 @@
 
 接口细节在实现时补充到对应小节，或直接以 OpenAPI 注解为准。
 
+### 6.1 管理端考试年度（已实现）
+
+- `GET /api/exam/years`：平铺分页，返回统一响应中的 `{list, total, pageNum, pageSize}`。
+  可选筛选：`projectId`、`keyword`（项目名或编码）、`examYear`、
+  `enrollmentStatus`、`displayStatus`。项目不存在时返回空页，不当成详情 404。
+  按年度降序、ID 降序；`pageSize` 最大 100。
+- `GET /api/exam/years/{id}`：详情，含项目名、编码、报名状态标签与 `isMainYear`。
+- `POST /api/exam/years`：创建，`data` 为字符串 ID，避免 JavaScript 雪花 ID 精度丢失。
+- `PUT /api/exam/years/{id}`：完整表单修改；以路径 ID 为准，请求体中的 ID 被忽略。
+- `DELETE /api/exam/years/{id}`：逻辑删除；不存在或已删除返回业务码 404。
+
+新增、修改的必填字段：`projectId`、`examYear`（2000～2100）、
+`enrollmentStatus`（`NOT_STARTED` / `IN_PROGRESS` / `FINISHED`）、
+`displayStatus`（`ENABLED` / `DISABLED`）。
+可选 `description` 最长 500 字符，修改时省略或传 null 均清空。
+
+同项目同年度的有效记录重复返回业务码 409。已删除历史不阻止创建新记录，
+已有有效年度科目的记录不能换项目或直接删除。关联项目已删除的历史年度仍可查询，
+项目名和编码为 null。`isMainYear` 只是年份数值相等的展示标记，不建立关联约束。
+
+以上错误沿用当前项目约定：HTTP 状态为 200，具体结果由响应体 `code` 表达。
+模块尚未接入用户认证与数据权限，不声称已实现越权防护。
+当前不提供旧的嵌套年度路由，也不提供单独的全量无分页接口；按项目筛选仍使用分页接口。
+
 ## 7. 变更记录
 
 | 日期 | 变更内容 | 变更人 |
 | --- | --- | --- |
 | 2026-12-03 | 建立接口设计骨架 | - |
+| 2026-12-09 | 补充考试年度平铺接口、字段清空及删除重建规则 | - |
