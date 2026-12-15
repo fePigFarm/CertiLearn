@@ -22,13 +22,14 @@ import com.certilearn.exam.vo.admin.ExamSubjectAdminVO;
  * 就是 10 次额外查询 —— 这就是 N+1。正确做法是：</p>
  *
  * <pre>
- * ① 分页查出 10 条科目                    → 1 次 SQL
- * ② 收集去重后的 projectId（通常只有 1~2 个） → 内存操作
- * ③ selectBatchIds 一次查回这些项目        → 1 次 SQL
- * ④ 在内存里按 projectId 建映射，逐条填充   → 内存操作
+ * ① 分页查出 10 条科目            → 2 次 SQL（COUNT + 带 LIMIT 的取数）
+ * ② 收集去重后的 projectId         → 内存操作（通常只有 1~2 个）
+ * ③ selectByIds 一次查回这些项目   → 1 次 SQL
+ * ④ 在内存里按 projectId 建映射填充 → 内存操作
  * </pre>
  *
- * <p><b>无论一页有多少条，永远只多 1 次 SQL。</b></p>
+ * <p><b>合计 3 次固定开销，不随页大小变化</b>；而循环里逐条查是 N+1，
+ * 10 条要 12 次、100 条要 102 次。</p>
  *
  * <h3>为什么这次不用 JOIN（和年度模块不同）</h3>
  * <p>年度模块必须用 JOIN，因为它的关键字是搜<b>项目名</b>——

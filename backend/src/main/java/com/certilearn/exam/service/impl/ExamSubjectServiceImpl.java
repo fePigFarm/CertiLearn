@@ -78,16 +78,17 @@ public class ExamSubjectServiceImpl implements ExamSubjectService {
     /**
      * 分页查询，项目名用「批量补查」而不是 JOIN。
      *
-     * <p>完整流程：</p>
+     * <p>完整流程（共 3 次 SQL）：</p>
      * <ol>
-     *   <li>用 Wrapper 分页查科目（条件全在本表，1 次 SQL）</li>
-     *   <li>收集去重后的 projectId</li>
-     *   <li>一次 {@code selectBatchIds} 查回这些项目（1 次 SQL）</li>
-     *   <li>在内存里按 id 建映射，逐条填进 VO</li>
+     *   <li>用 Wrapper 分页查科目 —— 插件会执行 2 条：
+     *       {@code SELECT COUNT(*)} 和带 {@code LIMIT} 的取数 SQL</li>
+     *   <li>收集去重后的 projectId（内存操作，不查库）</li>
+     *   <li>一次 {@code selectByIds} 查回这些项目 —— 1 条</li>
+     *   <li>在内存里按 id 建映射，逐条填进 VO（不查库）</li>
      * </ol>
      *
-     * <p>无论一页多少条，始终只有 2 次 SQL。若改成循环里逐条查项目，
-     * 就退化成 N+1（10 条 = 11 次查询）。</p>
+     * <p>这 3 次是<b>固定</b>的，不随页大小变化。若改成循环里逐条查项目，
+     * 就退化成 N+1（10 条 = 12 次查询，100 条 = 102 次）。</p>
      */
     @Override
     public PageResult<ExamSubjectAdminVO> page(ExamSubjectQuery query) {
@@ -117,12 +118,22 @@ public class ExamSubjectServiceImpl implements ExamSubjectService {
         IPage<ExamSubject> page = examSubjectMapper.selectPage(
                 new Page<>(criteria.getPageNum(), criteria.getPageSize()), wrapper);
 
+        // 取出本页的数据。注意 selectPage 一行背后是 2 条 SQL：
+        //   SELECT COUNT(*) ...  → 总数，前端用来算总页数
+        //   SELECT ... LIMIT 0,10 → 本页 10 条记录
+        // 这里拿到的是 entity（只有 project_id），还没有项目名。
         List<ExamSubject> records = page.getRecords();
         if (records.isEmpty()) {
             // 空页直接返回，省掉一次无意义的项目查询
             return PageResult.of(page, ExamSubjectAdminConverter::toVO);
         }
 
+        // 补项目名。注意不是「循环里一条条查」——那是 N+1（算上 COUNT 和取数，10 条要 12 次）。
+        // loadProjects 内部做了两件事：
+        //   ① 把这页的 project_id 去重（10 条科目可能只涉及 1~2 个项目）
+        //   ② 一次 WHERE id IN (1001, 1002) 全部查回，再在内存里建成 Map
+        // 结果：不管一页 10 条还是 100 条，都只多 1 次 SQL。
+        // Map 的 key 是项目ID，下面按 entity.getProjectId() 直接取，无需再查库。
         Map<Long, ExamProject> projectMap = loadProjects(records);
         return PageResult.of(page, entity -> {
             ExamProject project = projectMap.get(entity.getProjectId());
