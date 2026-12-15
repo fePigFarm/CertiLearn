@@ -1,0 +1,27 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/exam/projects?pageNum=1&pageSize=10&keyword={{project_code}}'
+order: 2000
+queryParams:
+  - key: pageNum
+    value: '1'
+  - key: pageSize
+    value: '10'
+  - key: keyword
+    value: '{{project_code}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('状态码为 200', () => pm.response.to.have.status(200));
+      const json = pm.response.json();
+      pm.test('业务码为 200', () => pm.expect(json.code).to.eql(200));
+      pm.test('分页结构正确', () => {
+        pm.expect(json.data).to.have.property('list').that.is.an('array');
+        pm.expect(json.data.pageNum).to.eql(1);
+        pm.expect(json.data.pageSize).to.eql(10);
+      });
+      pm.test('能按编码查到刚新建的项目', () => {
+        pm.expect(json.data.total).to.be.at.least(1);
+        pm.expect(json.data.list.map(i => i.code)).to.include(pm.collectionVariables.get('project_code'));
+      });

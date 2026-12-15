@@ -1,0 +1,32 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/exam/projects'
+order: 1000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "一级建造师-自动化测试",
+      "code": "{{project_code}}",
+      "description": "Postman 自动化测试创建",
+      "mainYear": 2026,
+      "sort": 1,
+      "status": "ENABLED"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      pm.collectionVariables.set('project_code', 'PM' + Date.now());
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('状态码为 200', () => pm.response.to.have.status(200));
+      const json = pm.response.json();
+      pm.test('业务码为 200', () => pm.expect(json.code).to.eql(200));
+      // 雪花ID 为 19 位，JSON.parse 会丢失精度，因此从原始文本中提取
+      const m = pm.response.text().match(/"data"\s*:\s*"?(\d+)"?/);
+      pm.test('返回新建项目ID', () => pm.expect(m).to.not.be.null);
+      if (m) pm.collectionVariables.set('project_id', m[1]);

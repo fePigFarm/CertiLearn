@@ -14,6 +14,8 @@
 | 架构 | `architecture/` | [系统架构](architecture/system-architecture.md) · [技术选型](architecture/technology-stack.md) |
 | 部署 | `deployment/` | [部署架构](deployment/deployment-architecture.md) · [环境配置](deployment/environment-configuration.md) |
 
+学习笔记：[ExamProjectYear 相比 ExamProject 新增的知识点](learning/exam-project-year.md)。
+
 ## 文档边界
 
 | 内容 | 归属 |

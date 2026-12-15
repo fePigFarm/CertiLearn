@@ -1,0 +1,24 @@
+{
+  "recommendations": [
+    "vue.volar",
+    "editorconfig.editorconfig",
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "usernamehw.errorlens",
+    "vscjava.vscode-java-pack",
+    "redhat.java",
+    "vmware.vscode-spring-boot",
+    "vscjava.vscode-spring-boot-dashboard",
+    "greenplumwine.mybatis-helper-vscode",
+    "redhat.vscode-yaml",
+    "redhat.vscode-xml",
+    "humao.rest-client",
+    "eamodio.gitlens",
+    "shd101wyy.markdown-preview-enhanced"
+  ],
+  "unwantedRecommendations": [
+    "timsexperiments.vscode-tailwindcss",
+    "vscjava.vscode-gradle",
+    "octref.vetur"
+  ]
+}

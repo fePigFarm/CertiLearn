@@ -44,14 +44,28 @@ ER 图依据：`docs/database/sqlImage/` 下 6 张 mermaid 导出图（考试体
 | `name` | varchar(100) | 项目名称，如「一级建造师」 |
 | `code` | varchar(50) | 项目编码 |
 | `description` | varchar(500) | 项目描述 |
-| `main_year_id` | bigint unsigned | 主推考试年度，指向 `exam_project_year.id` |
+| `main_year` | int | 主推年度（展示语义），如 2026；仅存年份值 |
 | `sort` | int | 排序值 |
 | `status` | varchar(20) | `ENABLED` / `DISABLED` |
 
-索引：`uk_code(code)`、`idx_status_sort(status, sort)`、`idx_main_year_id`。
+索引：`uk_code(code)`、`idx_status_sort(status, sort)`。
 
-> `main_year_id` 与 `exam_project_year.project_id` 构成循环引用，因不建物理外键，
-> 插入顺序为先项目后年度，再由应用层回写 `main_year_id`。
+> **`main_year` 是营销 / 展示语义，不是考试语义。**
+> 它表示「运营希望用户以为这是哪一年度的内容」，用于决定默认向用户展示哪一年的目录与内容。
+> 培训课程内容可能多年复用同一套教材，并不严格对应某个考试年度，因此：
+>
+> - 不指向 `exam_project_year.id`，只存年份值
+> - 与年度记录同年时可以计算展示标记，但不是指向某条记录的外键
+> - 年度记录的增删不会自动修改该营销年份，不产生循环引用
+> - 培训课程与考试批次解耦，不存在「同年多批次需精确指向」的场景，用关联 ID 属过度设计
+>
+> **用户实际能学到什么内容，与本字段无关。** 课程内容由课程版本经
+> `teaching_course_version_subject` 关联到年度科目后决定。同一个课程版本可同时挂在多个年度的
+> 科目下，教材未变时无需复制内容，只增加关联记录 —— 这正是「多年复用同一教材但展示为新年份」的实现方式。
+>
+> **取值与兜底**：允许为空，不要求数据库必须存在相同年份的年度记录。
+> 旧原型里“只能选择已有年度”的限制不作为当前服务端约束；
+> C 端缺少对应可见内容时如何展示，留待 C 端实现时确认。
 
 ### 3.2 `exam_project_year` 项目考试年度
 
@@ -62,8 +76,28 @@ ER 图依据：`docs/database/sqlImage/` 下 6 张 mermaid 导出图（考试体
 | `enrollment_status` | varchar(20) | `NOT_STARTED` / `IN_PROGRESS` / `FINISHED` |
 | `description` | varchar(500) | 年度说明 |
 | `display_status` | varchar(20) | `ENABLED` / `DISABLED` |
+| `active_unique` | tinyint（虚拟生成列） | 未删除为 1，已删除为 NULL；仅用于唯一约束，应用不读写 |
 
-索引：`uk_project_year(project_id, exam_year)`、`idx_exam_year`。
+索引：`uk_project_year(project_id, exam_year, active_unique)`、`idx_exam_year`。
+
+同项目同年份只允许一条**未删除**记录。逻辑删除后允许创建新的年度记录，旧记录保留。
+MySQL 唯一索引允许多个含 NULL 的键，因此历史记录不占用有效年度；不能简单把
+`deleted` 加入唯一键，否则同年份第二次删除仍会冲突。
+
+已有库需单独执行增量迁移，重新执行带 `IF NOT EXISTS` 的建表脚本不会更新旧表。
+在 mysql 中先 `USE certilearn;`，再执行：
+
+```sql
+SOURCE /Users/faith/workspace/current/CertiLearn/docs/database/sql/migrations/20261209_exam_project_year_active_unique.sql;
+```
+
+迁移会隐式提交 DDL，但不改动业务行；脚本支持重复执行。
+本地开发库 `certilearn` 已执行过该迁移（2026-12-09），`active_unique` 列与
+`uk_project_year(project_id, exam_year, active_unique)` 已生效；其他环境仍需自行执行。
+
+年度有有效 `exam_year_subject` 引用时，禁止换项目和删除，不做静默级联删除。
+没有有效引用时可以换项目，仍需通过目标项目存在与年度唯一校验。
+`description` 为可清空字段：PUT 中省略或传 null 均清空，其他必填字段须完整提交。
 
 ### 3.3 `exam_subject` 考试科目
 
@@ -87,13 +121,21 @@ ER 图依据：`docs/database/sqlImage/` 下 6 张 mermaid 导出图（考试体
 | `subject_id` | bigint unsigned | 关联考试科目 |
 | `name_snapshot` | varchar(100) | 当年科目名称快照 |
 | `sort` | int | 排序值 |
-| `is_required` | tinyint(1) | 1=公共科目，0=专业科目 |
+| `is_specialty` | tinyint(1) | 1=专业科目，0=公共科目 |
 | `description` | varchar(500) | 本年度科目说明 |
 | `status` | varchar(20) | `ENABLED` / `DISABLED` |
 
 索引：`uk_year_subject(project_year_id, subject_id)`、`idx_subject_id`。
 
 > 保存名称快照，是为了官方调整科目名称时不同年度各自保留当年名称（需求 3.1 规则 5、6）。
+
+> **`is_specialty` 取代了原型的 `is_required`（必考标志）。**
+> 原型的 T05 页面有「必考科目」复选框，但职业资格考试的所有科目本来就是必考的
+> ——不打算考过就不会买课，这个字段在样例数据里恒为 `true`，从未表达过有效信息。
+> 真正需要区分的是**公共科目与专业科目**：一级建造师的管理/法规/经济是公共课，
+> 「专业工程管理与实务」是专业课并且还需要继续选专业方向（建筑工程、市政等）。
+> 因此把该列改为 `is_specialty`，1 表示专业科目。将来若真出现选考场景，
+> 应单独新增字段，不要复用这一列。
 
 ### 3.5 `exam_specialty` 专业
 
@@ -483,7 +525,7 @@ ER 图依据：`docs/database/sqlImage/` 下 6 张 mermaid 导出图（考试体
 | `uk_student_version_order` | `learning_entitlement` | 退款不影响其他订单产生的权益 |
 | `uk_code` | `sys_role` / `sys_permission` | 角色编码、权限编码唯一 |
 | `uk_order_no` / `uk_payment_no` / `uk_refund_no` | 订单 / 支付 / 退款 | 业务单号唯一 |
-| `uk_project_year` | `exam_project_year` | 同一项目同一年度只有一条 |
+| `uk_project_year` | `exam_project_year` | 同一项目同一年度仅一条有效记录，已删除历史可保留多条 |
 
 ## 10. 已确认决策
 

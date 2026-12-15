@@ -59,7 +59,7 @@ const erd = [
 
 const entityRows = [
   [
-    ["考试项目","id name code description main_year_id sort status","T02 / S01","主推年度属于该项目。"],
+    ["考试项目","id name code description main_year sort status","T02 / S01","主推年度属展示语义，只存年份值，不关联年度记录。"],
     ["项目考试年度","id project_id exam_year enrollment_status description display_status","T03 / S02","招生和展示两个维度。"],
     ["考试科目","id project_id name code description status","T04 / T05","基础名称用于年度配置的初始值。"],
     ["年度科目","id project_year_id subject_id name_snapshot sort is_required description status","T05 / S02","显示当年快照。必考与公共/专业属于不同判断，分类字段见 D03。"],

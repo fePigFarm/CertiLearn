@@ -1,0 +1,10 @@
+$kind: http-request
+method: DELETE
+url: '{{base_url}}/exam/projects/{{project_id}}'
+order: 5000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('状态码为 200', () => pm.response.to.have.status(200));
+      pm.test('业务码为 200', () => pm.expect(pm.response.json().code).to.eql(200));

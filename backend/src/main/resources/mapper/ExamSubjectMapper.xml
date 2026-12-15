@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  考试科目 Mapper XML。
+
+  为什么这张表大部分查询不需要 XML，却仍然有这个文件：
+  BaseMapper 只能表达「对 exam_subject 单表的操作」。
+  这里两个方法都超出了它的能力范围：
+
+  1. selectActiveForUpdate —— 需要 FOR UPDATE 行锁语法，Wrapper 没有这个开关
+  2. existsActiveYearSubject —— 要查另一张表 exam_year_subject，Wrapper 只能拼单表条件
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  namespace 必须与 Mapper 接口全限定名完全一致。
+  写错时启动报 "Invalid bound statement (not found)"，不会提示「namespace 拼错了」。
+-->
+<mapper namespace="com.certilearn.exam.mapper.ExamSubjectMapper">
+
+    <!--
+      按主键查询并加排他锁。
+
+      注意三点：
+
+      1. WHERE 只走主键 id —— 这是行锁能精确落到「一行」的前提。
+         如果条件换成非索引列（如 status），InnoDB 会把扫过的行全部锁住，
+         严重时接近锁表。
+
+      2. 必须显式写 deleted = 0。MyBatis-Plus 的逻辑删除只对 BaseMapper 的
+         方法自动生效，手写 SQL 完全不受它管辖。
+
+      3. FOR UPDATE 的锁持有到事务提交或回滚。没有 @Transactional 时，
+         autocommit 会让语句一执行完就提交，锁立刻释放 —— 等于没加锁。
+    -->
+    <select id="selectActiveForUpdate" resultType="com.certilearn.exam.entity.ExamSubject">
+        SELECT id,
+               project_id,
+               name,
+               code,
+               description,
+               status,
+               created_by,
+               updated_by,
+               created_at,
+               updated_at,
+               deleted
+        FROM exam_subject
+        WHERE id = #{id}
+          AND deleted = 0
+        FOR UPDATE
+    </select>
+
+    <!--
+      该科目是否被有效的年度科目引用。
+
+      为什么只看 deleted = 0：
+      已删除的年度科目不构成业务关联，不应该阻止科目换项目或删除。
+      这和年度模块的 existsActiveSubject 是同一套口径。
+
+      为什么用 EXISTS 而不是 COUNT(*)：
+      EXISTS 找到第一条匹配就返回，不需要数完全部；COUNT 会遍历所有匹配行。
+      这里只关心「有没有」，所以 EXISTS 更合适。
+
+      注意：这是普通查询，不加锁。它能读到最新数据，
+      靠的是调用方已通过 selectActiveForUpdate 拿到了科目行锁，
+      想插年度科目的一方必须先等那把锁。
+    -->
+    <select id="existsActiveYearSubject" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1
+            FROM exam_year_subject
+            WHERE subject_id = #{id}
+              AND deleted = 0
+        )
+    </select>
+
+</mapper>

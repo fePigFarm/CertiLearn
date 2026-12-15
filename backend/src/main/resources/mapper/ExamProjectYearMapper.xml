@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  项目考试年度 Mapper XML。
+
+  为什么这张表需要 XML 而前两张表不需要：
+  平铺列表要显示「所属项目」名称，并且要能按项目名/编码搜索。
+  本实现选择 JOIN 集中处理关联展示和筛选，也可以用子查询等其他方案。
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  namespace 必须与 Mapper 接口的全限定名完全一致。
+  写错的话 MyBatis 启动时会报 "Invalid bound statement (not found)"，
+  这个报错不会提示你「namespace 拼错了」，只会说找不到方法，容易排查很久。
+-->
+<mapper namespace="com.certilearn.exam.mapper.ExamProjectYearMapper">
+
+    <!--
+      联查结果映射。
+
+      为什么用 resultMap 而不是靠驼峰自动映射：
+      用 resultMap 能把「列名 → 属性名」的对应关系
+      显式写出来，将来改表字段时一眼能看到要改哪里。
+    -->
+    <resultMap id="YearWithProjectMap" type="com.certilearn.exam.mapper.result.ExamProjectYearWithProject">
+        <!-- 年度表字段 -->
+        <id column="id" property="id"/>
+        <result column="project_id" property="projectId"/>
+        <result column="exam_year" property="examYear"/>
+        <result column="enrollment_status" property="enrollmentStatus"/>
+        <result column="description" property="description"/>
+        <result column="display_status" property="displayStatus"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <!-- 联查出来的项目表字段 -->
+        <result column="project_name" property="projectName"/>
+        <result column="project_code" property="projectCode"/>
+        <result column="project_main_year" property="projectMainYear"/>
+    </resultMap>
+
+    <!--
+      分页查询年度列表。
+
+      注意三点：
+
+      1. 这里没有 LIMIT。方法第一个参数是 IPage 时，MyBatis-Plus 的分页拦截器
+         会自动追加 LIMIT 并单独执行 COUNT。手写 LIMIT 会与拦截器叠加，导致分页错乱。
+
+      2. 用 LEFT JOIN 而不是 INNER JOIN。若项目被逻辑删除（deleted = 1），
+         年度记录仍应出现在列表里（只是项目名显示为空），而不是整行消失。
+         用 INNER JOIN 会让这些年度凭空不见，运营会以为数据丢了。
+
+      3. 两张表都要过滤 deleted = 0。MyBatis-Plus 的逻辑删除只对 BaseMapper 的
+         方法自动生效，手写 SQL 完全不受它管辖 —— 这是最容易踩的坑。
+    -->
+    <select id="selectPageWithProject" resultMap="YearWithProjectMap">
+        SELECT
+            y.id,
+            y.project_id,
+            y.exam_year,
+            y.enrollment_status,
+            y.description,
+            y.display_status,
+            y.created_by,
+            y.updated_by,
+            y.created_at,
+            y.updated_at,
+            p.name            AS project_name,
+            p.code            AS project_code,
+            p.main_year       AS project_main_year
+        FROM exam_project_year y
+        LEFT JOIN exam_project p
+               ON p.id = y.project_id
+              AND p.deleted = 0
+        WHERE y.deleted = 0
+
+        <!-- 按所属项目筛选。前端从项目页跳转过来时会带上 -->
+        <if test="q != null and q.projectId != null">
+            AND y.project_id = #{q.projectId}
+        </if>
+
+        <!--
+          关键字：匹配项目名称或项目编码。
+
+          必须用括号把 OR 包起来。否则会变成
+          "WHERE y.deleted = 0 AND p.name LIKE ? OR p.code LIKE ?"
+          由于 AND 优先级高于 OR，实际语义变成
+          "(y.deleted = 0 AND p.name LIKE ?) OR p.code LIKE ?"
+          —— 第二条分支会绕过所有其他筛选条件，把已删除的年度也查出来。
+          这个坑和 Java 里 LambdaQueryWrapper 的 and(...) 包裹是同一个道理。
+        -->
+        <if test="q != null and q.keyword != null and q.keyword != ''">
+            AND (
+                p.name LIKE CONCAT('%', #{q.keyword}, '%')
+                OR p.code LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+
+        <if test="q != null and q.examYear != null">
+            AND y.exam_year = #{q.examYear}
+        </if>
+
+        <if test="q != null and q.enrollmentStatus != null and q.enrollmentStatus != ''">
+            AND y.enrollment_status = #{q.enrollmentStatus}
+        </if>
+
+        <if test="q != null and q.displayStatus != null and q.displayStatus != ''">
+            AND y.display_status = #{q.displayStatus}
+        </if>
+
+        <!--
+          排序：年度倒序（最新在前），同年度按 id 倒序保证结果稳定。
+          不加第二排序字段时，相同 exam_year 的记录顺序由数据库决定，翻页可能重复或遗漏。
+        -->
+        ORDER BY y.exam_year DESC, y.id DESC
+    </select>
+
+    <!-- 手写 SQL 必须显式过滤逻辑删除；FOR UPDATE 锁持有到事务结束。 -->
+    <select id="selectActiveForUpdate" resultType="com.certilearn.exam.entity.ExamProjectYear">
+        SELECT id, project_id, exam_year, enrollment_status, description, display_status,
+               created_by, updated_by, created_at, updated_at, deleted
+        FROM exam_project_year
+        WHERE id = #{id} AND deleted = 0
+        FOR UPDATE
+    </select>
+
+    <select id="existsActiveSubject" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1 FROM exam_year_subject
+            WHERE project_year_id = #{id} AND deleted = 0
+        )
+    </select>
+
+</mapper>
