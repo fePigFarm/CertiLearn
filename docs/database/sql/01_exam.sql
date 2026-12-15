@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS `exam_year_subject`
     `subject_id`      bigint unsigned NOT NULL COMMENT '关联考试科目ID，指向 exam_subject.id',
     `name_snapshot`   varchar(100)    NOT NULL COMMENT '当年科目名称快照，官方改名时历史年度不受影响',
     `sort`            int             NOT NULL DEFAULT 0 COMMENT '排序值，越小越靠前',
-    `is_required`     tinyint(1)      NOT NULL DEFAULT 0 COMMENT '是否公共科目：1-是（公共科目），0-否（专业科目）',
+    `is_specialty`    tinyint(1)      NOT NULL DEFAULT 0 COMMENT '科目分类：1-专业科目，0-公共科目',
     `description`     varchar(500)             DEFAULT NULL COMMENT '本年度科目说明',
     `status`          varchar(20)     NOT NULL DEFAULT 'ENABLED' COMMENT '展示状态：ENABLED-启用，DISABLED-停用',
     `created_by`      bigint unsigned          DEFAULT NULL COMMENT '创建人，指向 sys_user.id',

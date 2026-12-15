@@ -121,13 +121,21 @@ SOURCE /Users/faith/workspace/current/CertiLearn/docs/database/sql/migrations/20
 | `subject_id` | bigint unsigned | 关联考试科目 |
 | `name_snapshot` | varchar(100) | 当年科目名称快照 |
 | `sort` | int | 排序值 |
-| `is_required` | tinyint(1) | 1=公共科目，0=专业科目 |
+| `is_specialty` | tinyint(1) | 1=专业科目，0=公共科目 |
 | `description` | varchar(500) | 本年度科目说明 |
 | `status` | varchar(20) | `ENABLED` / `DISABLED` |
 
 索引：`uk_year_subject(project_year_id, subject_id)`、`idx_subject_id`。
 
 > 保存名称快照，是为了官方调整科目名称时不同年度各自保留当年名称（需求 3.1 规则 5、6）。
+
+> **`is_specialty` 取代了原型的 `is_required`（必考标志）。**
+> 原型的 T05 页面有「必考科目」复选框，但职业资格考试的所有科目本来就是必考的
+> ——不打算考过就不会买课，这个字段在样例数据里恒为 `true`，从未表达过有效信息。
+> 真正需要区分的是**公共科目与专业科目**：一级建造师的管理/法规/经济是公共课，
+> 「专业工程管理与实务」是专业课并且还需要继续选专业方向（建筑工程、市政等）。
+> 因此把该列改为 `is_specialty`，1 表示专业科目。将来若真出现选考场景，
+> 应单独新增字段，不要复用这一列。
 
 ### 3.5 `exam_specialty` 专业
 
