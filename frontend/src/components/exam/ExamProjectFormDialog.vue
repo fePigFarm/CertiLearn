@@ -5,6 +5,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { createExamProject, updateExamProject } from '@/api/exam'
 import type { ExamProjectSaveBody, ExamProjectVO } from '@/api/exam'
 import { PROJECT_STATUS, PROJECT_STATUS_OPTIONS } from '@/utils/dict'
+import { YEAR_MAX, YEAR_MIN, dateToYear, isDisabledYear, yearToDate } from '@/utils/year'
 
 /**
  * 考试项目新增 / 编辑弹窗。
@@ -55,6 +56,23 @@ const form = reactive<ExamProjectSaveBody>({
 })
 
 /**
+ * 主推年度输入框的双向桥接。
+ *
+ * <p>{@code el-date-picker} 的值是 {@code Date | null}，表单模型是 {@code number | null}。
+ * 用带 setter 的 computed 转换，保证 {@code form.mainYear} 保持数字类型 ——
+ * 提交体的 {@code mainYear: form.mainYear} 与回填逻辑都不用改。</p>
+ *
+ * <p>主推年度是<b>可空</b>字段（留空表示不指定），所以 setter 里保留 null，
+ * 不像考试年度那样兜底成当前年。</p>
+ */
+const mainYearPicker = computed<Date | null>({
+  get: () => yearToDate(form.mainYear),
+  set: (date) => {
+    form.mainYear = dateToYear(date)
+  },
+})
+
+/**
  * 校验规则。
  *
  * <h3>为什么前端校验了后端还要校验</h3>
@@ -63,6 +81,10 @@ const form = reactive<ExamProjectSaveBody>({
  *
  * <p>这里的规则与后端 {@code ExamProjectSaveDTO} 上的注解保持一致，
  * 改动时两边要同步。</p>
+ *
+ * <p>{@code mainYear} 的区间规则不能省：{@code disabled-date} 只作用于年面板的<b>点击</b>，
+ * 运营仍可在输入框里手打 1999，由这条 validator 兜底。留空时不触发
+ * （区间规则不校验空值）。</p>
  */
 const rules: FormRules<ExamProjectSaveBody> = {
   name: [
@@ -71,6 +93,15 @@ const rules: FormRules<ExamProjectSaveBody> = {
   ],
   code: [{ max: 50, message: '编码不能超过 50 个字符', trigger: 'blur' }],
   description: [{ max: 500, message: '描述不能超过 500 个字符', trigger: 'blur' }],
+  mainYear: [
+    {
+      type: 'number',
+      min: YEAR_MIN,
+      max: YEAR_MAX,
+      message: `主推年度需在 ${YEAR_MIN} ~ ${YEAR_MAX} 之间`,
+      trigger: 'change',
+    },
+  ],
   status: [{ required: true, message: '请选择展示状态', trigger: 'change' }],
 }
 
@@ -167,12 +198,14 @@ function handleCancel() {
       </el-form-item>
 
       <el-form-item label="主推年度" prop="mainYear">
-        <el-input-number
-          v-model="form.mainYear"
-          :min="2000"
-          :max="2100"
-          :controls="false"
-          placeholder="如：2026"
+        <!-- 只能选到「年」，超范围年份置灰；可清空（留空表示不指定主推年度） -->
+        <el-date-picker
+          v-model="mainYearPicker"
+          type="year"
+          format="YYYY 年"
+          placeholder="如：2026，可留空"
+          :clearable="true"
+          :disabled-date="isDisabledYear"
           style="width: 100%"
         />
         <div class="field-hint">决定默认向学员展示哪一年的内容，留空则不指定</div>

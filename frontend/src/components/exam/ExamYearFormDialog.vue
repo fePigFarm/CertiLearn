@@ -10,6 +10,7 @@ import {
   ENROLLMENT_STATUS_OPTIONS,
   DISPLAY_STATUS,
 } from '@/utils/dict'
+import { YEAR_MAX, YEAR_MIN, dateToYear, isDisabledYear, yearToDate } from '@/utils/year'
 
 /**
  * 考试年度新增 / 编辑弹窗。
@@ -80,21 +81,46 @@ const form = reactive<ExamProjectYearSaveBody>({
 })
 
 /**
+ * 考试年度输入框的双向桥接。
+ *
+ * <p>{@code el-date-picker} 的值是 {@code Date}，而表单模型和后端都用数字年份。
+ * 用带 setter 的 computed 转换，保证 {@code form.examYear} <b>始终是 {@code number}</b> ——
+ * 下面的校验规则、提交体、回填逻辑都不用改。</p>
+ *
+ * <p>转换放在 setter 而不是提交前统一转：这样「字段校验」看到的就是最终要发出去的值，
+ * 不会出现「校验通过但提交时转出了别的东西」。</p>
+ *
+ * <p>setter 里保留 {@code ?? 当前年} 的兜底：模板上已设 {@code :clearable="false"}，
+ * 正常交互下不会收到 null，但如果将来有人放开 clearable，
+ * 这里退回当前年比留下 {@code null} 塞进 {@code number} 字段更安全。</p>
+ */
+const examYearPicker = computed<Date | null>({
+  get: () => yearToDate(form.examYear),
+  set: (date) => {
+    form.examYear = dateToYear(date) ?? new Date().getFullYear()
+  },
+})
+
+/**
  * 校验规则，与后端 {@code ExamProjectYearSaveDTO} 的注解保持一致。
  *
  * <p>前端校验给即时反馈，后端校验保证数据正确性——两者不能互相替代，
  * 改动时两边要同步。</p>
+ *
+ * <p>{@code examYear} 的区间规则不能省：{@code disabled-date} 只作用于
+ * 年面板的<b>点击</b>，运营仍可在输入框里手打 1999 或 99999，
+ * 由这条 validator 兜底。</p>
  */
 const rules: FormRules<ExamProjectYearSaveBody> = {
   projectId: [{ required: true, message: '请选择所属项目', trigger: 'change' }],
   examYear: [
-    { required: true, message: '请输入考试年度', trigger: 'blur' },
+    { required: true, message: '请选择考试年度', trigger: 'change' },
     {
       type: 'number',
-      min: 2000,
-      max: 2100,
-      message: '考试年度需在 2000 ~ 2100 之间',
-      trigger: 'blur',
+      min: YEAR_MIN,
+      max: YEAR_MAX,
+      message: `考试年度需在 ${YEAR_MIN} ~ ${YEAR_MAX} 之间`,
+      trigger: 'change',
     },
   ],
   enrollmentStatus: [{ required: true, message: '请选择报名状态', trigger: 'change' }],
@@ -259,12 +285,17 @@ function handleCancel() {
       </el-form-item>
 
       <el-form-item label="考试年度" prop="examYear">
-        <el-input-number
-          v-model="form.examYear"
-          :min="2000"
-          :max="2100"
-          :controls="false"
-          placeholder="如：2026"
+        <!--
+          年份用日期面板：只能选到「年」，超范围的年份在面板里直接置灰。
+          disabled-date 只拦点击，手输仍会被解析，所以上面还配了区间 validator 兜底。
+        -->
+        <el-date-picker
+          v-model="examYearPicker"
+          type="year"
+          format="YYYY 年"
+          placeholder="请选择考试年度"
+          :clearable="false"
+          :disabled-date="isDisabledYear"
           style="width: 100%"
         />
         <div class="field-hint">与所属项目组合唯一，同一项目同一年度只能有一条有效记录</div>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { deleteExamProject, fetchExamProjectPage } from '@/api/exam'
 import type { ExamProjectListQuery, ExamProjectVO } from '@/api/exam'
 import ExamProjectFormDialog from '@/components/exam/ExamProjectFormDialog.vue'
 import { PROJECT_STATUS_OPTIONS, projectStatusLabel, projectStatusTagType } from '@/utils/dict'
+import { dateToYear, isDisabledYear, yearToDate } from '@/utils/year'
 
 /**
  * 考试项目管理列表页（原型 T02）。
@@ -39,6 +40,21 @@ const router = useRouter()
 const loading = ref(false)
 const list = ref<ExamProjectVO[]>([])
 const total = ref(0)
+
+/**
+ * 主推年度筛选框的双向桥接。
+ *
+ * <p>{@code el-date-picker} 的 v-model 是 {@code Date | null}，
+ * {@link query.mainYear} 与请求参数是 {@code number | null}。
+ * 用带 setter 的 computed 转换，让后面的 {@code loadList} /
+ * {@code handleReset} 完全不用感知 Date 的存在。</p>
+ */
+const mainYearPicker = computed<Date | null>({
+  get: () => yearToDate(query.mainYear),
+  set: (date) => {
+    query.mainYear = dateToYear(date)
+  },
+})
 
 /** 弹窗相关状态 */
 const dialogVisible = ref(false)
@@ -215,13 +231,16 @@ onMounted(loadList)
         </el-form-item>
 
         <el-form-item label="主推年度">
-          <el-input-number
-            v-model="query.mainYear"
-            :min="2000"
-            :max="2100"
-            :controls="false"
+          <!-- 同年度页：只能选到年，超范围年份置灰 -->
+          <el-date-picker
+            v-model="mainYearPicker"
+            type="year"
+            format="YYYY 年"
             placeholder="全部"
-            style="width: 120px"
+            :clearable="true"
+            :disabled-date="isDisabledYear"
+            style="width: 140px"
+            @change="handleSearch"
           />
         </el-form-item>
 

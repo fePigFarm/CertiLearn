@@ -13,6 +13,7 @@ import {
   enrollmentStatusLabel,
   enrollmentStatusTagType,
 } from '@/utils/dict'
+import { dateToYear, isDisabledYear, yearToDate } from '@/utils/year'
 
 /**
  * 考试年度列表页。
@@ -78,6 +79,21 @@ const query = reactive<ExamProjectYearListQuery>({
 const loading = ref(false)
 const list = ref<ExamProjectYearVO[]>([])
 const total = ref(0)
+
+/**
+ * 考试年度筛选框的双向桥接。
+ *
+ * <p>{@code el-date-picker} 的 v-model 是 {@code Date | null}，
+ * 而 {@link query.examYear} 与请求参数都是 {@code number | null}。
+ * 用带 setter 的 computed 做转换，好处是<b>只有这一处是 Date</b> ——
+ * 后面的 {@code loadList}、{@code handleReset} 全都不用改。</p>
+ */
+const examYearPicker = computed<Date | null>({
+  get: () => yearToDate(query.examYear),
+  set: (date) => {
+    query.examYear = dateToYear(date)
+  },
+})
 
 /** 弹窗相关状态 */
 const dialogVisible = ref(false)
@@ -331,13 +347,19 @@ watch(
         </el-form-item>
 
         <el-form-item label="考试年度">
-          <el-input-number
-            v-model="query.examYear"
-            :min="2000"
-            :max="2100"
-            :controls="false"
+          <!--
+            年份用日期面板而不是数字输入框：只能选到「年」，且超范围的年份直接置灰，
+            运营不会手打出 20261 这类脏值。v-model 通过 computed 在 Date 与数字间转换。
+          -->
+          <el-date-picker
+            v-model="examYearPicker"
+            type="year"
+            format="YYYY 年"
             placeholder="全部"
-            style="width: 120px"
+            :clearable="true"
+            :disabled-date="isDisabledYear"
+            style="width: 140px"
+            @change="handleSearch"
           />
         </el-form-item>
 
