@@ -62,7 +62,12 @@ export const TEACHING_MENU: MenuGroup[] = [
         path: '/teaching/exam/years',
         available: true,
       },
-      { title: '考试科目', desc: '维护科目基础数据与年度科目快照', available: false },
+      {
+        title: '考试科目',
+        desc: '维护科目基础档案（名称、编码、展示状态）',
+        path: '/teaching/exam/subjects',
+        available: true,
+      },
       { title: '专业', desc: '维护年度科目下的专业范围', available: false },
     ],
   },

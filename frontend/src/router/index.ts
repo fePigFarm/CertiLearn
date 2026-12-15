@@ -69,6 +69,19 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/teaching/exam/YearListView.vue'),
         meta: { title: '考试年度' },
       },
+      /**
+       * 考试科目（原型 T04）。
+       *
+       * <p>平铺在顶层而不是挂在项目下：科目是长期档案，
+       * 与年度无关、也不从属于某一次考试，平铺页才能同时
+       * 支持「跨项目看全部科目」和「按项目筛选」。</p>
+       */
+      {
+        path: 'exam/subjects',
+        name: 'teaching-exam-subjects',
+        component: () => import('@/views/teaching/exam/SubjectListView.vue'),
+        meta: { title: '考试科目' },
+      },
     ],
   },
 

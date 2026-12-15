@@ -267,3 +267,147 @@ export function deleteExamYear(id: string) {
     method: 'delete',
   })
 }
+
+// =====================================================================
+// 考试科目
+// =====================================================================
+
+/**
+ * 科目列表与详情数据，对应后端 {@code ExamSubjectAdminVO}。
+ *
+ * <h3>为什么科目挂在项目下，却用平铺接口</h3>
+ * <p>科目是长期档案（「建设工程经济」这门课不会因为换年就消失），
+ * 它属于项目而不属于某个年度；年度与科目的关系由「年度科目」承载。
+ * 后台原型 T04 是独立菜单页，表格里带「所属项目」列、支持跨项目搜索，
+ * 所以路径是 {@code /exam/subjects}，{@code projectId} 只是筛选条件。</p>
+ *
+ * <h3>两个必须留意的字段</h3>
+ * <table border="1">
+ *   <caption>易错点</caption>
+ *   <tr><th>字段</th><th>类型</th><th>说明</th></tr>
+ *   <tr><td>{@code id} / {@code projectId}</td><td>{@code string}</td>
+ *       <td>雪花ID 由后端 {@code @JsonLongToString} 序列化成字符串。
+ *       写成 {@code number} 编译不报错，但 {@code id === 1} 永远为 false</td></tr>
+ *   <tr><td>{@code status}</td><td>{@code string}</td>
+ *       <td>科目表列名叫 {@code status}，年度表叫 {@code display_status}，
+ *       VO 字段名也就不同。取值都是 ENABLED / DISABLED</td></tr>
+ * </table>
+ *
+ * <p>{@code projectName} / {@code projectCode} 在所属项目被逻辑删除后为 null，
+ * 页面必须给兜底文案，不能显示空白。</p>
+ */
+export interface ExamSubjectVO {
+  /** 科目ID，字符串形式 */
+  id: string
+  /** 所属考试项目ID，字符串形式 */
+  projectId: string
+  /** 所属项目名称；项目已删除时为 null */
+  projectName: string | null
+  /** 所属项目编码，用于区分重名项目 */
+  projectCode: string | null
+  /** 科目名称，如「建设工程经济」 */
+  name: string
+  /** 科目编码，同项目内唯一，可为空 */
+  code: string | null
+  /** 科目描述 */
+  description: string | null
+  /** 展示状态码：ENABLED / DISABLED */
+  status: string
+  /** 创建人ID，字符串形式 */
+  createdBy: string | null
+  /** 更新人ID，字符串形式 */
+  updatedBy: string | null
+  /** 创建时间，ISO-8601 字符串 */
+  createdAt: string | null
+  /** 更新时间，ISO-8601 字符串 */
+  updatedAt: string | null
+}
+
+/**
+ * 科目新增 / 修改的请求体，对应后端 {@code ExamSubjectSaveDTO}。
+ *
+ * <p>同样是「完整表单提交」语义：必填字段每次都要给，
+ * {@code description} 省略或传 null 表示<b>清空</b>
+ * （后端实体上是 {@code FieldStrategy.ALWAYS}，不会跳过 null 字段）。</p>
+ *
+ * <p>修改时 {@code projectId} 可以换，但科目一旦被年度科目引用，
+ * 后端会返回 409 拒绝 —— 否则会出现「项目 A 的年度里挂着项目 B 的科目」。
+ * 这条判断要查库，前端不做，交给后端拒绝并提示。</p>
+ */
+export interface ExamSubjectSaveBody {
+  /** 兼容字段；新增与修改都被后端忽略 */
+  id?: string | null
+  /** 所属项目ID，必填 */
+  projectId: string
+  /** 科目名称，必填 */
+  name: string
+  /** 科目编码，可空 */
+  code?: string | null
+  /** 科目描述，可清空 */
+  description?: string | null
+  /** 展示状态，必填 */
+  status: string
+}
+
+/**
+ * 科目列表查询条件，对应后端 {@code ExamSubjectQuery}。
+ *
+ * <p>与年度查询的一个差别：{@code keyword} 搜的是<b>科目自己的名称与编码</b>，
+ * 不搜项目名。所以筛选时想「找某个项目下的科目」要用 {@code projectId}，
+ * 而不是把项目名打进关键字。</p>
+ */
+export interface ExamSubjectListQuery {
+  /** 页码，从 1 开始 */
+  pageNum?: number
+  /** 每页条数，后端上限 100 */
+  pageSize?: number
+  /** 按所属项目筛选，为空表示不限 */
+  projectId?: string | null
+  /** 关键字，同时匹配科目名称与科目编码 */
+  keyword?: string | null
+  /** 展示状态筛选 */
+  status?: string | null
+}
+
+/** 分页查询考试科目（跨项目平铺） */
+export function fetchExamSubjectPage(params: ExamSubjectListQuery) {
+  return request<PageData<ExamSubjectVO>>({
+    url: '/exam/subjects',
+    method: 'get',
+    params,
+  })
+}
+
+/** 查询考试科目详情 */
+export function fetchExamSubjectDetail(id: string) {
+  return request<ExamSubjectVO>({
+    url: `/exam/subjects/${id}`,
+    method: 'get',
+  })
+}
+
+/** 新建考试科目，返回新记录的字符串ID */
+export function createExamSubject(body: ExamSubjectSaveBody) {
+  return request<string>({
+    url: '/exam/subjects',
+    method: 'post',
+    data: body,
+  })
+}
+
+/** 修改考试科目。注意 id 在路径上，请求体里的 id 会被后端忽略 */
+export function updateExamSubject(id: string, body: ExamSubjectSaveBody) {
+  return request<void>({
+    url: `/exam/subjects/${id}`,
+    method: 'put',
+    data: body,
+  })
+}
+
+/** 删除考试科目（后端为逻辑删除；被年度科目引用时会被拒绝） */
+export function deleteExamSubject(id: string) {
+  return request<void>({
+    url: `/exam/subjects/${id}`,
+    method: 'delete',
+  })
+}
