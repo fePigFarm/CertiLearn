@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  年度科目 Mapper XML。
+
+  为什么需要 XML：
+  1. 列表要跨 4 张表（年度科目、年度、项目、基础科目），Wrapper 只能拼单表条件
+  2. 需要 FOR UPDATE 行锁语法
+  3. 需要查 exam_specialty（另一张表）判断能否删除
+
+  注意：MyBatis-Plus 的逻辑删除只对 BaseMapper 的方法自动生效。
+  本文件所有手写 SQL 都显式写了 deleted = 0，漏写会把已删除数据查出来。
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.certilearn.exam.mapper.ExamYearSubjectMapper">
+
+    <!--
+      联查结果映射。
+
+      显式写 resultMap 而不是靠驼峰自动映射，原因：
+      本查询有列名冲突的风险（年度表有 id，项目表也有 id），
+      必须用别名区分，映射关系写清楚才不会张冠李戴。
+    -->
+    <resultMap id="YearSubjectDetailMap" type="com.certilearn.exam.mapper.result.ExamYearSubjectWithDetail">
+        <!-- 来自 exam_year_subject -->
+        <id column="id" property="id"/>
+        <result column="project_year_id" property="projectYearId"/>
+        <result column="subject_id" property="subjectId"/>
+        <result column="name_snapshot" property="nameSnapshot"/>
+        <result column="sort" property="sort"/>
+        <result column="is_specialty" property="isSpecialty"/>
+        <result column="description" property="description"/>
+        <result column="status" property="status"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <!-- 来自 exam_project_year -->
+        <result column="exam_year" property="examYear"/>
+        <!-- 来自 exam_project -->
+        <result column="project_id" property="projectId"/>
+        <result column="project_name" property="projectName"/>
+        <!-- 来自 exam_subject -->
+        <result column="subject_name" property="subjectName"/>
+    </resultMap>
+
+    <!--
+      联查的公共部分抽成片段，供分页和详情复用。
+
+      抽片段的好处不只是少写字 —— 更重要是保证两处查的列完全一致。
+      如果分页和详情各写一份 SELECT，将来加字段只改一处，
+      另一处会静默返回 null，排查起来很费劲。
+    -->
+    <sql id="detailColumns">
+        ys.id,
+        ys.project_year_id,
+        ys.subject_id,
+        ys.name_snapshot,
+        ys.sort,
+        ys.is_specialty,
+        ys.description,
+        ys.status,
+        ys.created_by,
+        ys.updated_by,
+        ys.created_at,
+        ys.updated_at,
+        py.exam_year       AS exam_year,
+        p.id               AS project_id,
+        p.name             AS project_name,
+        s.name             AS subject_name
+    </sql>
+
+    <!--
+      三种 JOIN 都选 LEFT JOIN 的理由：
+
+      - exam_project_year：年度被删了这条年度科目就失去意义，但仍要能查出来
+        （让运营看到并处理脏数据），所以不能让它消失
+      - exam_project：项目可能被逻辑删除，名称留空
+      - exam_subject：科目可能被删除，但 name_snapshot 还在
+
+      用 INNER JOIN 会让关联对象被删的记录整行消失 —— 运营会以为数据丢了，
+      实际是被隐藏了。宁可显示"项目名称为空"，让人发现并处理。
+
+      注意 deleted = 0 放在 ON 里而不是 WHERE 里：
+      放 WHERE 会把未匹配的行也过滤掉，LEFT JOIN 退化成 INNER JOIN。
+    -->
+    <sql id="detailFrom">
+        FROM exam_year_subject ys
+        LEFT JOIN exam_project_year py
+               ON py.id = ys.project_year_id
+              AND py.deleted = 0
+        LEFT JOIN exam_project p
+               ON p.id = py.project_id
+              AND p.deleted = 0
+        LEFT JOIN exam_subject s
+               ON s.id = ys.subject_id
+              AND s.deleted = 0
+    </sql>
+
+    <!--
+      分页查询年度科目（原型 T05 列表）。
+
+      分页插件会自动生成 COUNT 并追加 LIMIT，这里不要手写。
+    -->
+    <select id="selectPageWithDetail" resultMap="YearSubjectDetailMap">
+        SELECT
+        <include refid="detailColumns"/>
+        <include refid="detailFrom"/>
+        WHERE ys.deleted = 0
+
+        <!-- 下钻：某个年度下有哪些科目 -->
+        <if test="q != null and q.projectYearId != null">
+            AND ys.project_year_id = #{q.projectYearId}
+        </if>
+
+        <!-- 反向查询：某门课被哪些年度开过 -->
+        <if test="q != null and q.subjectId != null">
+            AND ys.subject_id = #{q.subjectId}
+        </if>
+
+        <!--
+          关键字搜的是 name_snapshot（当年叫法），不是 s.name（科目当前叫法）。
+          理由见 ExamYearSubjectQuery 的类注释：搜历史年度的旧名字才符合语义。
+        -->
+        <if test="q != null and q.keyword != null and q.keyword != ''">
+            AND ys.name_snapshot LIKE CONCAT('%', #{q.keyword}, '%')
+        </if>
+
+        <!--
+          isSpecialty 是 Boolean，只能判 null。
+          若写成 'q.isSpecialty != null and q.isSpecialty != ""'，
+          OGNL 会把 Boolean 和空字符串比较，行为不符合预期。
+        -->
+        <if test="q != null and q.isSpecialty != null">
+            AND ys.is_specialty = #{q.isSpecialty}
+        </if>
+
+        <if test="q != null and q.status != null and q.status != ''">
+            AND ys.status = #{q.status}
+        </if>
+
+        <!--
+          排序：先按运营设置的 sort，再用 id 兜底保证翻页稳定。
+          只按 sort 排序时，sort 相同的记录顺序由数据库决定，
+          两次查询可能不同，导致翻页重复或遗漏。
+        -->
+        ORDER BY ys.sort ASC, ys.id ASC
+    </select>
+
+    <!--
+      按主键查详情，复用同一份列清单和 JOIN。
+
+      为什么详情也走联查：详情页同样要显示项目名和科目名。
+      如果改成「查年度科目 → 查年度 → 查项目 → 查科目」四次查询，
+      代码更长且容易漏查某一层。
+    -->
+    <select id="selectDetailById" resultMap="YearSubjectDetailMap">
+        SELECT
+        <include refid="detailColumns"/>
+        <include refid="detailFrom"/>
+        WHERE ys.deleted = 0
+          AND ys.id = #{id}
+    </select>
+
+    <!--
+      按主键查询并加排他锁。
+
+      WHERE 只走主键 —— 行锁精确落到一行。若条件换成非索引列，
+      InnoDB 会把扫过的行全部锁住，严重时接近锁表。
+
+      FOR UPDATE 的锁持有到事务提交或回滚；没有 @Transactional 时
+      autocommit 会让语句一结束就释放锁，等于没加锁。
+    -->
+    <select id="selectActiveForUpdate" resultType="com.certilearn.exam.entity.ExamYearSubject">
+        SELECT id,
+               project_year_id,
+               subject_id,
+               name_snapshot,
+               sort,
+               is_specialty,
+               description,
+               status,
+               created_by,
+               updated_by,
+               created_at,
+               updated_at,
+               deleted
+        FROM exam_year_subject
+        WHERE id = #{id}
+          AND deleted = 0
+        FOR UPDATE
+    </select>
+
+    <!--
+      该年度科目是否被有效的专业方向引用。
+
+      用途：删除年度科目前的检查。专业（exam_specialty）从属于年度科目，
+      直接删除会留下指向不存在记录的孤儿子行，等于破坏了引用完整性。
+
+      用 EXISTS 而不是 COUNT(*)：只关心"有没有"，找到一条就可以返回。
+    -->
+    <select id="existsActiveSpecialty" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1
+            FROM exam_specialty
+            WHERE year_subject_id = #{id}
+              AND deleted = 0
+        )
+    </select>
+
+</mapper>

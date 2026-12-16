@@ -71,18 +71,22 @@ class ExamSubjectServiceTest {
     void pageFillsProjectNameForEachRow() {
         Long projectA = createProject("项目A");
         Long projectB = createProject("项目B");
-        examSubjectService.create(dto(projectA, "科目A1", "A1"));
-        examSubjectService.create(dto(projectA, "科目A2", "A2"));
-        examSubjectService.create(dto(projectB, "科目B1", "B1"));
+        // 用随机 token 隔离本次测试的数据，避免撞上开发库里已有的真实科目。
+        // 本方法断言的是"绝对条数"，若关键字过于宽泛（如"科目"），
+        // 开发库中任何含该词的数据都会让断言失败。
+        String token = "FL" + java.util.UUID.randomUUID().toString().substring(0, 8);
+        examSubjectService.create(dto(projectA, token + "-A1", "A1-" + token));
+        examSubjectService.create(dto(projectA, token + "-A2", "A2-" + token));
+        examSubjectService.create(dto(projectB, token + "-B1", "B1-" + token));
 
         ExamSubjectQuery query = new ExamSubjectQuery();
-        query.setKeyword("科目");
+        query.setKeyword(token);
         PageResult<ExamSubjectAdminVO> page = examSubjectService.page(query);
 
         assertEquals(3L, page.getTotal());
         for (ExamSubjectAdminVO vo : page.getList()) {
             assertNotNull(vo.getProjectName(), "每行都应带项目名，不能因为批量补查漏填");
-            if (vo.getName().startsWith("科目A")) {
+            if (vo.getName().startsWith(token + "-A")) {
                 assertEquals("项目A", vo.getProjectName());
             } else {
                 assertEquals("项目B", vo.getProjectName());
@@ -106,25 +110,28 @@ class ExamSubjectServiceTest {
     void pageKeywordAndProjectFilter() {
         Long projectA = createProject("项目A");
         Long projectB = createProject("项目B");
-        // 名称命中 "经济"，编码命中 "JJ"
-        examSubjectService.create(dto(projectA, "建设工程经济", "JZJJ"));
-        examSubjectService.create(dto(projectB, "工程经济", "JJ-02"));
+        // 用随机后缀做关键字，避免撞上开发库里已有的真实科目
+        // （开发库可能有人通过前端手工建过"建设工程经济"这类数据）
+        String token = "JT" + java.util.UUID.randomUUID().toString().substring(0, 8);
+        examSubjectService.create(dto(projectA, token + "经济", "JZJJ-" + token));
+        examSubjectService.create(dto(projectB, "工程" + token + "经济", "JJ2-" + token));
 
         ExamSubjectQuery byName = new ExamSubjectQuery();
-        byName.setKeyword("经济");
-        assertEquals(2L, examSubjectService.page(byName).getTotal());
+        byName.setKeyword(token);
+        assertEquals(2L, examSubjectService.page(byName).getTotal(),
+                "两条都含 token，应都命中");
 
         ExamSubjectQuery byCode = new ExamSubjectQuery();
-        byCode.setKeyword("JZJJ");
+        byCode.setKeyword("JZJJ-" + token);
         assertEquals(1L, examSubjectService.page(byCode).getTotal());
 
         // 关键：加项目条件后，只应剩本项目的那条
         ExamSubjectQuery scoped = new ExamSubjectQuery();
-        scoped.setKeyword("经济");
+        scoped.setKeyword(token);
         scoped.setProjectId(projectA);
         PageResult<ExamSubjectAdminVO> result = examSubjectService.page(scoped);
         assertEquals(1L, result.getTotal(), "项目条件必须与关键字 OR 分组正确组合");
-        assertEquals("建设工程经济", result.getList().get(0).getName());
+        assertEquals(token + "经济", result.getList().get(0).getName());
     }
 
     @Test
