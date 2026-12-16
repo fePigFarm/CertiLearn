@@ -125,7 +125,12 @@ SOURCE /Users/faith/workspace/current/CertiLearn/docs/database/sql/migrations/20
 | `description` | varchar(500) | 本年度科目说明 |
 | `status` | varchar(20) | `ENABLED` / `DISABLED` |
 
-索引：`uk_year_subject(project_year_id, subject_id)`、`idx_subject_id`。
+索引：`uk_year_subject(project_year_id, subject_id, active_unique)`、`idx_subject_id`。
+
+> `active_unique` 是虚拟生成列（未删除=1、已删除=NULL），只用于唯一约束，
+> 应用不读写。它让「删掉某年度的某门课再加回来」成为可能——原两列唯一索引
+> 会让已删除的旧行继续占用组合键。已有库需执行：
+> `migrations/20261215_exam_year_subject_active_unique.sql`。
 
 > 保存名称快照，是为了官方调整科目名称时不同年度各自保留当年名称（需求 3.1 规则 5、6）。
 
@@ -145,8 +150,27 @@ SOURCE /Users/faith/workspace/current/CertiLearn/docs/database/sql/migrations/20
 | `name` | varchar(100) | 专业名称 |
 | `code` | varchar(50) | 专业编码，同科目内唯一 |
 | `status` | varchar(20) | `ENABLED` / `DISABLED` |
+| `active_unique` | tinyint（虚拟生成列） | 未删除为 1，已删除为 NULL；仅用于唯一约束，应用不读写 |
 
-索引：`uk_subject_code(year_subject_id, code)`、`idx_year_subject_id`。
+索引：`uk_subject_code(year_subject_id, code, active_unique)`、`idx_year_subject_id`。
+
+> **只能挂在「专业科目」下。** 公共科目（建设工程经济、法规）所有考生都要考，
+> 不存在选方向的问题。把专业挂到公共课上会产生「建设工程经济 · 建筑工程」
+> 这种荒谬组合，而且列表里会误导运营。
+>
+> 这条规则**数据库表达不了**（要跨表读 `exam_year_subject.is_specialty`），
+> 由 Service 校验。前端虽然会过滤下拉候选，但那只是方便，不是校验 ——
+> 直接调接口就能绕过。
+>
+> **专业是业务链的叶子节点。** 课程版本关联的是「年度科目」而非专业，
+> 所以没有下游表引用它，删除时不需要引用保护。这与前面几张表不同。
+>
+> `active_unique` 的加入理由同前：原唯一索引不含 `deleted`，逻辑删除后
+> 旧行仍占用组合键，导致「删了再加回来」失败。已有库需执行：
+>
+> ```sql
+> SOURCE docs/database/sql/migrations/20261216_exam_specialty_active_unique.sql;
+> ```
 
 ## 4. 教学体系
 
@@ -526,6 +550,8 @@ SOURCE /Users/faith/workspace/current/CertiLearn/docs/database/sql/migrations/20
 | `uk_code` | `sys_role` / `sys_permission` | 角色编码、权限编码唯一 |
 | `uk_order_no` / `uk_payment_no` / `uk_refund_no` | 订单 / 支付 / 退款 | 业务单号唯一 |
 | `uk_project_year` | `exam_project_year` | 同一项目同一年度仅一条有效记录，已删除历史可保留多条 |
+| `uk_year_subject` | `exam_year_subject` | 同一年度同一门课仅一条有效记录，已删除历史可保留多条 |
+| `uk_subject_code` | `exam_specialty` | 同一科目下专业编码仅一条有效记录，已删除历史可保留多条 |
 
 ## 10. 已确认决策
 
