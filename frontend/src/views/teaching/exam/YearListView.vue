@@ -192,6 +192,24 @@ function handleEdit(row: ExamProjectYearVO) {
   dialogVisible.value = true
 }
 
+/**
+ * 下钻到该年度的科目列表（原型 T03 → T05）。
+ *
+ * <p>用 query 参数 {@code ?projectYearId=xxx} 而不是路径参数：
+ * 年度科目页本质是「可按多种条件筛选的平铺列表」，年度只是其中一维。
+ * 若做成 {@code /exam/years/:id/subjects}，那个页面就无法自然表达
+ * 「把年度改掉看别的年度」或「按科目反查被哪些年度开过」。</p>
+ *
+ * <p>年度科目页据此渲染成「该年度的专属视图」：页头显示项目与年度、
+ * 筛选框预填、新增时锁定年度。</p>
+ */
+function handleViewSubjects(row: ExamProjectYearVO) {
+  router.push({
+    name: 'teaching-exam-year-subjects',
+    query: { projectYearId: row.id },
+  })
+}
+
 /** 删除，带二次确认 */
 async function handleDelete(row: ExamProjectYearVO) {
   const label = `${row.projectName ?? '已删除项目'} · ${row.examYear} 年`
@@ -449,8 +467,9 @@ watch(
           <template #default="{ row }">{{ formatTime(row.updatedAt) }}</template>
         </el-table-column>
 
-        <el-table-column label="操作" width="140" fixed="right" align="center">
+        <el-table-column label="操作" width="200" fixed="right" align="center">
           <template #default="{ row }">
+            <el-button link type="primary" @click="handleViewSubjects(row)">查看科目</el-button>
             <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
             <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
           </template>

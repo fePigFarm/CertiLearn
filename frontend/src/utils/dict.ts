@@ -154,3 +154,81 @@ export function enrollmentStatusTagType(
   if (status === ENROLLMENT_STATUS.NOT_STARTED) return 'warning'
   return 'info'
 }
+
+// =====================================================================
+// 科目分类（年度科目）
+// =====================================================================
+
+/**
+ * 科目分类字典，对应后端的 {@code is_specialty} 列。
+ *
+ * <h3>为什么这里的「值」是布尔，而其他字典是字符串</h3>
+ * <p>数据库这一列是 {@code tinyint(1)}，MyBatis 映射成 {@code Boolean}。
+ * 所以值就是 {@code true} / {@code false}，不是 {@code 'SPECIALTY'} 这类枚举码。</p>
+ *
+ * <p>这个差异会带来一个真实的坑：筛选条件里 {@code false} 是<b>有效值</b>
+ * （只要公共科目），不能用 {@code isSpecialty || undefined} 这种方式清理空值 ——
+ * 那会把 {@code false} 当成"没填"而丢掉条件，导致选「公共科目」却返回全部。</p>
+ *
+ * <h3>为什么列表展示不用这里的映射</h3>
+ * <p>后端 VO 已经返回 {@code specialtyLabel}（「专业科目 / 公共科目」），
+ * 列表直接用它 —— 文案要改时只改后端一处。这里的映射服务于两件事：</p>
+ * <ul>
+ *   <li>筛选下拉框的选项（后端没有提供选项列表接口）</li>
+ *   <li>后端没给 label 时的兜底</li>
+ * </ul>
+ */
+export const SUBJECT_CATEGORY = {
+  /** 专业科目：还要在下一层挂专业方向 */
+  SPECIALTY: true,
+  /** 公共科目：所有专业都要考的那几门 */
+  PUBLIC: false,
+} as const
+
+/** 科目分类值联合类型：true | false */
+export type SubjectCategory = (typeof SUBJECT_CATEGORY)[keyof typeof SUBJECT_CATEGORY]
+
+/** 科目分类对应的中文标签 */
+export const SUBJECT_CATEGORY_LABEL: Record<string, string> = {
+  true: '专业科目',
+  false: '公共科目',
+}
+
+/**
+ * 科目分类的筛选与表单选项。
+ *
+ * <p>顺序上「专业科目」在前：它是运营更常维护的那一类
+ * （公共课通常一个项目只有两三门，专业课会随专业方向增多）。</p>
+ */
+export const SUBJECT_CATEGORY_OPTIONS = [
+  { label: '专业科目', value: SUBJECT_CATEGORY.SPECIALTY },
+  { label: '公共科目', value: SUBJECT_CATEGORY.PUBLIC },
+]
+
+/**
+ * 取科目分类标签。
+ *
+ * @param isSpecialty 分类值；后端 VO 的 {@code isSpecialty}
+ * @param serverLabel 后端已翻译好的标签；有值时优先使用
+ */
+export function subjectCategoryLabel(
+  isSpecialty: boolean | null | undefined,
+  serverLabel?: string | null,
+): string {
+  if (serverLabel) return serverLabel
+  if (isSpecialty === null || isSpecialty === undefined) return '-'
+  return SUBJECT_CATEGORY_LABEL[String(isSpecialty)] ?? '-'
+}
+
+/**
+ * 科目分类的 el-tag 颜色。
+ *
+ * <p>专业科目用 warning（需要关注：它下面还要配专业方向，
+ * 没配就是配置不完整），公共科目用 info（中性，不需要额外配置）。
+ * 这个配色表达的是「还有下游待配置」，不是「哪个更重要」。</p>
+ */
+export function subjectCategoryTagType(
+  isSpecialty: boolean | null | undefined,
+): 'warning' | 'info' {
+  return isSpecialty === true ? 'warning' : 'info'
+}

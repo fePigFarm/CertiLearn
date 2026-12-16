@@ -82,6 +82,20 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/teaching/exam/SubjectListView.vue'),
         meta: { title: '考试科目' },
       },
+      /**
+       * 年度科目（原型 T05）。
+       *
+       * <p>路由是平铺的，年度通过 query {@code ?projectYearId=xxx} 预筛选。
+       * 为什么不用原型里的 {@code /exam/years/:id/subjects}：这个页面还要支持
+       * 「查某门课被哪些年度开过」的反向筛选，年度只是一个可改的筛选条件，
+       * 不是页面身份。用路径参数会暗示「这是年度详情页」，而它不是。</p>
+       */
+      {
+        path: 'exam/year-subjects',
+        name: 'teaching-exam-year-subjects',
+        component: () => import('@/views/teaching/exam/YearSubjectListView.vue'),
+        meta: { title: '年度科目' },
+      },
     ],
   },
 
