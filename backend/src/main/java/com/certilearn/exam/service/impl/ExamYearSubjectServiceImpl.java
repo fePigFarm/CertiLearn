@@ -147,6 +147,17 @@ public class ExamYearSubjectServiceImpl implements ExamYearSubjectService {
         requireActiveForUpdate(id);
         checkStatusValue(dto.getStatus());
 
+        // 专业方向只能挂在专业科目下（见 ExamSpecialtyServiceImpl）。
+        // 把分类改成公共科目时，如果下面已经挂了专业，那些专业会变成孤儿数据 ——
+        // 它们指向一个"公共科目"，而公共科目按业务定义不该有专业方向。
+        // 这条校验与 delete() 里的 existsActiveSpecialty 互为镜像：
+        // 删除被专业引用的科目要拒绝，改掉它的专业资格同样要拒绝。
+        if (Boolean.FALSE.equals(dto.getIsSpecialty())
+                && examYearSubjectMapper.existsActiveSpecialty(id)) {
+            throw new BizException(ResultCode.CONFLICT,
+                    "该年度科目下已有专业方向，无法改为公共科目");
+        }
+
         ExamProjectYear year = requireYear(dto.getProjectYearId());
         ExamSubject subject = requireSubject(dto.getSubjectId());
         checkSameProject(year, subject);

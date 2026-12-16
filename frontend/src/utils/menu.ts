@@ -74,7 +74,12 @@ export const TEACHING_MENU: MenuGroup[] = [
         path: '/teaching/exam/year-subjects',
         available: true,
       },
-      { title: '专业', desc: '维护年度科目下的专业范围', available: false },
+      {
+        title: '专业方向',
+        desc: '维护专业科目下的方向（如建筑、市政、机电）',
+        path: '/teaching/exam/specialties',
+        available: true,
+      },
     ],
   },
   {

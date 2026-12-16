@@ -227,6 +227,70 @@ class ExamYearSubjectServiceTest {
     }
 
     // =====================================================================
+    // 分类变更校验：有专业方向时不能改成公共科目
+    // =====================================================================
+
+    @Test
+    @DisplayName("挂了专业方向后不能改成公共科目，提示原因")
+    void cannotDowngradeToPublicWhenSpecialtyExists() {
+        Long project = project("一级建造师");
+        Long year = year(project, 2026);
+        Long subject = subject(project, "专业工程管理与实务");
+        Long id = service.create(dto(year, subject, "专业实务", true));
+
+        jdbc.update("""
+                INSERT INTO exam_specialty (id, year_subject_id, name, code, status)
+                VALUES (?, ?, '建筑工程', 'BUILDING', 'ENABLED')
+                """, Math.abs(UUID.randomUUID().getMostSignificantBits()), id);
+
+        // 把分类从专业科目改成公共科目
+        ExamYearSubjectSaveDTO toPublic = dto(year, subject, "专业实务", false);
+
+        BizException e = assertThrows(BizException.class, () -> service.update(id, toPublic));
+        assertEquals(409, e.getCode());
+        assertTrue(e.getMessage().contains("专业方向"), "提示应说明原因，实际：" + e.getMessage());
+
+        // 拒绝后分类必须还是专业科目，不能被改掉一半
+        assertEquals(Boolean.TRUE, service.detail(id).getIsSpecialty(),
+                "校验失败时不应写入任何改动");
+    }
+
+    @Test
+    @DisplayName("专业已被逻辑删除时，允许改成公共科目")
+    void deletedSpecialtyDoesNotBlockDowngrade() {
+        Long project = project("一级建造师");
+        Long year = year(project, 2026);
+        Long subject = subject(project, "专业工程管理与实务");
+        Long id = service.create(dto(year, subject, "专业实务", true));
+
+        // deleted = 1：历史数据不占约束，和 delete() 的口径保持一致
+        jdbc.update("""
+                INSERT INTO exam_specialty (id, year_subject_id, name, code, status, deleted)
+                VALUES (?, ?, '市政公用工程', 'MUNICIPAL', 'ENABLED', 1)
+                """, Math.abs(UUID.randomUUID().getMostSignificantBits()), id);
+
+        service.update(id, dto(year, subject, "专业实务", false));
+        assertEquals(Boolean.FALSE, service.detail(id).getIsSpecialty());
+    }
+
+    @Test
+    @DisplayName("没有专业方向时，可以在专业科目与公共科目之间切换")
+    void canToggleSpecialtyWhenNoSpecialtyExists() {
+        Long project = project("一级建造师");
+        Long year = year(project, 2026);
+        Long subject = subject(project, "建设工程法规");
+        Long id = service.create(dto(year, subject, "法规", false));
+
+        // 公共 → 专业：允许，这正是运营纠正分类错误的路径
+        service.update(id, dto(year, subject, "法规", true));
+        assertEquals(Boolean.TRUE, service.detail(id).getIsSpecialty());
+
+        // 专业 → 公共：没有专业挂着，同样允许
+        service.update(id, dto(year, subject, "法规", false));
+        assertEquals(Boolean.FALSE, service.detail(id).getIsSpecialty());
+    }
+
+    // =====================================================================
     // 查询与筛选
     // =====================================================================
 
