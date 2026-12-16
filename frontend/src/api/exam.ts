@@ -588,3 +588,161 @@ export function deleteExamYearSubject(id: string) {
     method: 'delete',
   })
 }
+
+// =====================================================================
+// 专业方向
+// =====================================================================
+
+/**
+ * 专业方向列表与详情数据，对应后端 {@code ExamSpecialtyAdminVO}。
+ *
+ * <h3>它是业务链的叶子节点</h3>
+ * <pre>
+ * 项目 → 年度 → 年度科目（必须是专业科目）→ 专业方向（本接口）
+ * </pre>
+ *
+ * <p>课程版本关联的是「年度科目」而不是专业，所以没有下游表引用专业。
+ * 这带来两个实际差异：</p>
+ * <ul>
+ *   <li><b>删除不需要引用保护</b> —— 前面三个模块删除前都要检查「有没有被引用」，
+ *       这里没有，删除后也能重新添加同编码的专业</li>
+ *   <li><b>只能挂在专业科目下</b> —— 公共科目（建设工程经济、法规）不存在
+ *       「选哪个方向」的问题，挂上去会产生「建设工程经济 · 建筑工程」这种荒谬组合</li>
+ * </ul>
+ *
+ * <h3>为什么要返回三层父级信息</h3>
+ * <p>「建筑工程」这个名字在多个项目、多个科目下都会出现。只给科目名的话，
+ * 运营看到两个「建筑工程」分不清是一建的还是二建的。所以 VO 把
+ * 「项目 · 年度 · 科目」三层上下文都带上：</p>
+ * <pre>
+ * 建筑工程
+ * 一级建造师 · 2026 · 专业工程管理与实务
+ * </pre>
+ */
+export interface ExamSpecialtyVO {
+  /** 专业ID，字符串形式 */
+  id: string
+  /** 所属年度科目ID，字符串形式 */
+  yearSubjectId: string
+  /** 专业名称，如「建筑工程」 */
+  name: string
+  /** 专业编码，同一科目内唯一，可为空 */
+  code: string | null
+  /** 所属年度科目的名称快照 */
+  yearSubjectName: string | null
+  /**
+   * 父级年度科目是否为专业科目。
+   *
+   * <p>正常应为 {@code true}。为 {@code false} 说明是脏数据（历史数据或直接改库产生），
+   * 页面应显式标出来，便于运营发现并清理 —— 隐藏问题不如暴露问题。</p>
+   */
+  yearSubjectIsSpecialty: boolean | null
+  /** 所属项目ID，字符串形式 */
+  projectId: string | null
+  /** 所属项目名称；项目已删除时为 null */
+  projectName: string | null
+  /** 考试年度，如 2026 */
+  examYear: number | null
+  /** 展示状态码：ENABLED / DISABLED */
+  status: string
+  /** 创建人ID */
+  createdBy: string | null
+  /** 更新人ID */
+  updatedBy: string | null
+  /** 创建时间 */
+  createdAt: string | null
+  /** 更新时间 */
+  updatedAt: string | null
+}
+
+/**
+ * 专业方向新增 / 修改的请求体，对应后端 {@code ExamSpecialtySaveDTO}。
+ *
+ * <h3>为什么没有 description</h3>
+ * <p>表里就没有这个字段，原型 T06 的字段列表也只有「专业名称、编码、
+ * 年度科目、展示状态」四项。</p>
+ *
+ * <p>原型里的「引用说明」是<b>只读展示</b>（说明该专业被哪些课程版本使用），
+ * 不是可编辑字段，所以不该出现在提交体里。</p>
+ *
+ * <h3>{@code yearSubjectId} 必须指向专业科目</h3>
+ * <p>后端会校验，不是专业科目返回 409。前端下拉虽会过滤候选，
+ * 但那只是「方便」，不能当校验用 —— 直接调接口就能绕过。</p>
+ */
+export interface ExamSpecialtySaveBody {
+  /** 兼容字段；新增与修改都被后端忽略 */
+  id?: string | null
+  /** 所属年度科目ID，必填，且必须是专业科目 */
+  yearSubjectId: string
+  /** 专业名称，必填 */
+  name: string
+  /** 专业编码，可空。后端会 trim；同科目内唯一 */
+  code?: string | null
+  /** 展示状态，必填 */
+  status: string
+}
+
+/**
+ * 专业方向列表查询条件，对应后端 {@code ExamSpecialtyQuery}。
+ *
+ * <h3>{@code keyword} 同时搜专业名与编码</h3>
+ * <p>两者都在本表，所以筛选不需要 JOIN —— JOIN 只用在了「显示父级信息」上。</p>
+ *
+ * <p>注意它<b>不搜父级科目名</b>。想按科目范围查请用 {@code yearSubjectId}，
+ * 把科目名打进关键字是搜不到的。</p>
+ */
+export interface ExamSpecialtyListQuery {
+  /** 页码，从 1 开始 */
+  pageNum?: number
+  /** 每页条数，后端上限 100 */
+  pageSize?: number
+  /** 按所属年度科目筛选（下钻用），为空表示不限 */
+  yearSubjectId?: string | null
+  /** 关键字，模糊匹配专业名称与编码 */
+  keyword?: string | null
+  /** 展示状态筛选 */
+  status?: string | null
+}
+
+/** 分页查询专业方向（跨科目平铺） */
+export function fetchExamSpecialtyPage(params: ExamSpecialtyListQuery) {
+  return request<PageData<ExamSpecialtyVO>>({
+    url: '/exam/specialties',
+    method: 'get',
+    params,
+  })
+}
+
+/** 查询专业方向详情 */
+export function fetchExamSpecialtyDetail(id: string) {
+  return request<ExamSpecialtyVO>({
+    url: `/exam/specialties/${id}`,
+    method: 'get',
+  })
+}
+
+/** 新增专业方向，返回新记录的字符串ID */
+export function createExamSpecialty(body: ExamSpecialtySaveBody) {
+  return request<string>({
+    url: '/exam/specialties',
+    method: 'post',
+    data: body,
+  })
+}
+
+/** 修改专业方向。注意 id 在路径上，请求体里的 id 会被后端忽略 */
+export function updateExamSpecialty(id: string, body: ExamSpecialtySaveBody) {
+  return request<void>({
+    url: `/exam/specialties/${id}`,
+    method: 'put',
+    data: body,
+  })
+}
+
+/** 删除专业方向（逻辑删除；无下游引用，不会被业务规则拒绝） */
+export function deleteExamSpecialty(id: string) {
+  return request<void>({
+    url: `/exam/specialties/${id}`,
+    method: 'delete',
+  })
+}

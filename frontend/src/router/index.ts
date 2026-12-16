@@ -96,6 +96,19 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/teaching/exam/YearSubjectListView.vue'),
         meta: { title: '年度科目' },
       },
+      /**
+       * 专业方向（原型 T06）。
+       *
+       * <p>同样平铺，年度科目通过 query {@code ?yearSubjectId=xxx} 预筛选。
+       * 理由与前两个模块一致：这个页面还要支持「所有建筑工程专业分布在哪些
+       * 科目下」的跨科目查询，固定成子路径后那种查询无处安放。</p>
+       */
+      {
+        path: 'exam/specialties',
+        name: 'teaching-exam-specialties',
+        component: () => import('@/views/teaching/exam/SpecialtyListView.vue'),
+        meta: { title: '专业方向' },
+      },
     ],
   },
 

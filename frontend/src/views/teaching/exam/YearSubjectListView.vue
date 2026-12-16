@@ -170,6 +170,23 @@ function handleEdit(row: ExamYearSubjectVO) {
   dialogVisible.value = true
 }
 
+/**
+ * 下钻到该年度科目的专业方向列表（原型 T05 → T06）。
+ *
+ * <p>只有专业科目才会调用到这里（模板上已用 {@code v-if="row.isSpecialty"} 过滤）。</p>
+ *
+ * <p>用 query 参数 {@code ?yearSubjectId=xxx} 而不是路径参数：专业方向页
+ * 本质是「可按多种条件筛选的平铺列表」，年度科目只是其中一维。
+ * 若做成 {@code /exam/year-subjects/:id/specialties}，那个页面就无法自然表达
+ * 「所有建筑工程专业分布在哪些科目下」这种跨科目查询。</p>
+ */
+function handleViewSpecialties(row: ExamYearSubjectVO) {
+  router.push({
+    name: 'teaching-exam-specialties',
+    query: { yearSubjectId: row.id },
+  })
+}
+
 /** 删除，带二次确认 */
 async function handleDelete(row: ExamYearSubjectVO) {
   try {
@@ -415,14 +432,14 @@ onMounted(loadYears)
           <template #default="{ row }">
             <!--
               专业科目才有下一层「专业方向」（原型 T06）。
-              非专业科目不显示入口，避免运营以为漏配了配置
+              非专业科目不显示入口：公共科目不可能有专业方向，
+              显示一个点了没结果的按钮只会制造困惑
             -->
             <el-button
               v-if="row.isSpecialty"
               link
               type="primary"
-              disabled
-              title="专业方向（原型 T06）尚未开发"
+              @click="handleViewSpecialties(row)"
             >
               专业
             </el-button>
