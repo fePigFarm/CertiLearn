@@ -68,6 +68,12 @@ export const TEACHING_MENU: MenuGroup[] = [
         path: '/teaching/exam/subjects',
         available: true,
       },
+      {
+        title: '年度科目',
+        desc: '把科目挂到年度，保存当年名称快照与分类',
+        path: '/teaching/exam/year-subjects',
+        available: true,
+      },
       { title: '专业', desc: '维护年度科目下的专业范围', available: false },
     ],
   },

@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  专业方向 Mapper XML。
+
+  为什么需要 XML：
+  1. 列表要显示「年度科目」「项目 · 年度」，跨 4 张表
+  2. 需要 FOR UPDATE 行锁
+
+  注意：MyBatis-Plus 的逻辑删除只对 BaseMapper 的方法自动生效。
+  本文件所有手写 SQL 都显式写了 deleted = 0，漏写会把已删除数据查出来。
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.certilearn.exam.mapper.ExamSpecialtyMapper">
+
+    <!--
+      联查结果映射。
+
+      显式写 resultMap 而不是靠驼峰自动映射，原因：
+      多张表都有 id / name / status，必须用别名区分，
+      映射关系写清楚才不会张冠李戴。
+    -->
+    <resultMap id="SpecialtyDetailMap" type="com.certilearn.exam.mapper.result.ExamSpecialtyWithDetail">
+        <!-- 来自 exam_specialty -->
+        <id column="id" property="id"/>
+        <result column="year_subject_id" property="yearSubjectId"/>
+        <result column="name" property="name"/>
+        <result column="code" property="code"/>
+        <result column="status" property="status"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <!-- 来自 exam_year_subject -->
+        <result column="year_subject_name" property="yearSubjectName"/>
+        <result column="year_subject_is_specialty" property="yearSubjectIsSpecialty"/>
+        <!-- 来自 exam_project_year -->
+        <result column="exam_year" property="examYear"/>
+        <!-- 来自 exam_project -->
+        <result column="project_id" property="projectId"/>
+        <result column="project_name" property="projectName"/>
+    </resultMap>
+
+    <!--
+      联查的公共列与 JOIN 抽成片段，供分页和详情复用。
+
+      抽片段不只是少写字 —— 更重要是保证两处查的列完全一致。
+      如果各写一份，将来加字段只改一处，另一处会静默返回 null。
+    -->
+    <sql id="detailColumns">
+        sp.id,
+        sp.year_subject_id,
+        sp.name,
+        sp.code,
+        sp.status,
+        sp.created_by,
+        sp.updated_by,
+        sp.created_at,
+        sp.updated_at,
+        ys.name_snapshot    AS year_subject_name,
+        ys.is_specialty     AS year_subject_is_specialty,
+        py.exam_year        AS exam_year,
+        p.id                AS project_id,
+        p.name              AS project_name
+    </sql>
+
+    <!--
+      三级链路全部用 LEFT JOIN。
+
+      为什么不用 INNER JOIN：任何一层被逻辑删除（年度科目、年度、项目），
+      INNER JOIN 都会让这条专业记录整行消失 —— 运营会以为数据丢了，
+      实际是被隐藏了。宁可显示"父级名称为空"，让人能发现并处理脏数据。
+
+      注意 deleted = 0 放在 ON 里而不是 WHERE 里：
+      放 WHERE 会把未匹配的行也过滤掉，LEFT JOIN 退化成 INNER JOIN。
+    -->
+    <sql id="detailFrom">
+        FROM exam_specialty sp
+        LEFT JOIN exam_year_subject ys
+               ON ys.id = sp.year_subject_id
+              AND ys.deleted = 0
+        LEFT JOIN exam_project_year py
+               ON py.id = ys.project_year_id
+              AND py.deleted = 0
+        LEFT JOIN exam_project p
+               ON p.id = py.project_id
+              AND p.deleted = 0
+    </sql>
+
+    <!--
+      分页查询专业（原型 T06 列表）。
+
+      分页插件会自动生成 COUNT 并追加 LIMIT，这里不要手写。
+    -->
+    <select id="selectPageWithDetail" resultMap="SpecialtyDetailMap">
+        SELECT
+        <include refid="detailColumns"/>
+        <include refid="detailFrom"/>
+        WHERE sp.deleted = 0
+
+        <!-- 从年度科目下钻 -->
+        <if test="q != null and q.yearSubjectId != null">
+            AND sp.year_subject_id = #{q.yearSubjectId}
+        </if>
+
+        <!--
+          关键字同时匹配名称或编码，必须用括号把 OR 包起来。
+          否则会变成 "year_subject_id = ? AND name LIKE ? OR code LIKE ?"，
+          由于 AND 优先级高于 OR，科目条件会被绕过。
+        -->
+        <if test="q != null and q.keyword != null and q.keyword != ''">
+            AND (
+                sp.name LIKE CONCAT('%', #{q.keyword}, '%')
+                OR sp.code LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+
+        <if test="q != null and q.status != null and q.status != ''">
+            AND sp.status = #{q.status}
+        </if>
+
+        <!--
+          排序：先按名称，再用 id 兜底保证翻页稳定。
+          只按 name 排序时，同名的记录顺序由数据库决定，
+          两次查询可能不同，导致翻页重复或遗漏。
+        -->
+        ORDER BY sp.name ASC, sp.id ASC
+    </select>
+
+    <!-- 按主键查详情，复用同一份列清单和 JOIN -->
+    <select id="selectDetailById" resultMap="SpecialtyDetailMap">
+        SELECT
+        <include refid="detailColumns"/>
+        <include refid="detailFrom"/>
+        WHERE sp.deleted = 0
+          AND sp.id = #{id}
+    </select>
+
+    <!--
+      按主键查询并加排他锁。
+
+      WHERE 只走主键 —— 行锁精确落到一行。若条件换成非索引列，
+      InnoDB 会把扫过的行全部锁住，严重时接近锁表。
+
+      FOR UPDATE 的锁持有到事务提交或回滚；没有 @Transactional 时
+      autocommit 会让语句一结束就释放锁，等于没加锁。
+    -->
+    <select id="selectActiveForUpdate" resultType="com.certilearn.exam.entity.ExamSpecialty">
+        SELECT id,
+               year_subject_id,
+               name,
+               code,
+               status,
+               created_by,
+               updated_by,
+               created_at,
+               updated_at,
+               deleted
+        FROM exam_specialty
+        WHERE id = #{id}
+          AND deleted = 0
+        FOR UPDATE
+    </select>
+
+</mapper>

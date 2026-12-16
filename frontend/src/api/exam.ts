@@ -411,3 +411,180 @@ export function deleteExamSubject(id: string) {
     method: 'delete',
   })
 }
+
+// =====================================================================
+// 年度科目
+// =====================================================================
+
+/**
+ * 年度科目列表与详情数据，对应后端 {@code ExamYearSubjectAdminVO}。
+ *
+ * <h3>这是一张「关联表」，但带自己的业务属性</h3>
+ * <p>它把「哪一年」和「哪门课」连起来：{@code projectYearId} + {@code subjectId}。
+ * 同时保存当年叫法（{@code nameSnapshot}）、排序、分类、说明、展示状态，
+ * 所以它有独立主键和生命周期，不是纯粹的中间表。</p>
+ *
+ * <h3>为什么要同时展示 {@code nameSnapshot} 和 {@code subjectName}</h3>
+ * <table border="1">
+ *   <caption>两个名字含义不同，缺一不可</caption>
+ *   <tr><th>字段</th><th>含义</th><th>被删/改名时</th></tr>
+ *   <tr><td>{@code nameSnapshot}</td>
+ *       <td>这个年度展示用的名字，可能是当年的旧叫法</td>
+ *       <td><b>不变</b> —— 这正是快照存在的意义</td></tr>
+ *   <tr><td>{@code subjectName}</td>
+ *       <td>基础科目<b>当前</b>名称，让运营认出「这是哪门课」</td>
+ *       <td>科目被逻辑删除时为 null</td></tr>
+ * </table>
+ *
+ * <p>举个真实场景：科目今年改名成「建设工程经济（2026版）」，
+ * 2024 年度的快照仍是「建设工程经济」。只看快照会以为有两门课，
+ * 只看当前名又看不出历史差异 —— 所以列表里两个都要出现。</p>
+ */
+export interface ExamYearSubjectVO {
+  /** 年度科目ID，字符串形式 */
+  id: string
+  /** 所属项目考试年度ID，字符串形式 */
+  projectYearId: string
+  /** 关联的基础科目ID，字符串形式 */
+  subjectId: string
+  /** 当年科目名称快照（列表主标题） */
+  nameSnapshot: string
+  /** 基础科目当前名称；科目已删除时为 null */
+  subjectName: string | null
+  /** 所属项目ID，用于跳转，字符串形式 */
+  projectId: string
+  /** 所属项目名称；项目已删除时为 null */
+  projectName: string | null
+  /** 考试年度，如 2026 */
+  examYear: number | null
+  /**
+   * 是否专业科目。{@code true} 专业科目、{@code false} 公共科目。
+   *
+   * <p>只有专业科目才会在下一层挂「专业方向」（原型 T06）。</p>
+   */
+  isSpecialty: boolean | null
+  /** 分类的中文标签「专业科目 / 公共科目」，由后端算好，直接展示 */
+  specialtyLabel: string | null
+  /** 排序值，越小越靠前 */
+  sort: number
+  /** 本年度科目说明 */
+  description: string | null
+  /** 展示状态码：ENABLED / DISABLED */
+  status: string
+  /** 创建人ID */
+  createdBy: string | null
+  /** 更新人ID */
+  updatedBy: string | null
+  /** 创建时间 */
+  createdAt: string | null
+  /** 更新时间 */
+  updatedAt: string | null
+}
+
+/**
+ * 年度科目新增 / 修改的请求体，对应后端 {@code ExamYearSubjectSaveDTO}。
+ *
+ * <h3>表单里没有「项目」字段</h3>
+ * <p>年度属于某项目，科目也属于某项目，选定这两个 ID 之后项目是<b>推导</b>出来的。
+ * 独立填一个项目字段就会造出「选了项目 A，却挑了项目 B 的科目」这种三方矛盾。</p>
+ *
+ * <p>后端会校验两者必须同项目，不一致返回 409
+ * （{@code 年度和考试科目须属于同一项目}）。</p>
+ *
+ * <h3>{@code nameSnapshot} 必须由调用方给，后端不会自动取科目名</h3>
+ * <p>因为运营可能想让 2026 年显示「建设工程经济（2026版）」这类修饰。
+ * 后端自动复制 {@code subject.name} 就等于剥夺了「当年单独命名」的能力。</p>
+ */
+export interface ExamYearSubjectSaveBody {
+  /** 兼容字段；新增与修改都被后端忽略 */
+  id?: string | null
+  /** 所属项目考试年度ID，必填 */
+  projectYearId: string
+  /** 关联的基础科目ID，必填 */
+  subjectId: string
+  /** 当年科目名称快照，必填，通常预填科目当前名 */
+  nameSnapshot: string
+  /** 排序值，越小越靠前 */
+  sort?: number | null
+  /** 科目分类，必填：true 专业科目 / false 公共科目 */
+  isSpecialty: boolean
+  /** 本年度科目说明，可清空 */
+  description?: string | null
+  /** 展示状态，必填 */
+  status: string
+}
+
+/**
+ * 年度科目列表查询条件，对应后端 {@code ExamYearSubjectQuery}。
+ *
+ * <h3>{@code isSpecialty} 不能用 boolean</h3>
+ * <p>它要表达三种状态：{@code true} 只要专业科目、{@code false} 只要<b>公共</b>科目、
+ * {@code undefined} 不限。</p>
+ *
+ * <p>所以<b>千万不能</b>写 {@code isSpecialty: query.isSpecialty || undefined} ——
+ * 那会把 {@code false}（要公共科目）误当成「不筛选」，筛选框选了「公共科目」
+ * 却返回全部数据。构造参数时必须显式判断 {@code !== null}。</p>
+ *
+ * <h3>{@code keyword} 搜的是快照名称</h3>
+ * <p>不是科目主表的当前名称。这样才符合语义：搜历史年度的旧名字能搜到，
+ * 因为那些年度当年确实叫那个名字。代价是科目改名后用新名字搜不到历史年度。</p>
+ */
+export interface ExamYearSubjectListQuery {
+  /** 页码，从 1 开始 */
+  pageNum?: number
+  /** 每页条数，后端上限 100 */
+  pageSize?: number
+  /** 按所属年度筛选（下钻用），为空表示不限 */
+  projectYearId?: string | null
+  /** 按基础科目筛选（反向查询「这门课被哪些年度开过」） */
+  subjectId?: string | null
+  /** 关键字，模糊匹配当年名称快照 */
+  keyword?: string | null
+  /** 分类筛选：true 专业科目 / false 公共科目 / undefined 不限 */
+  isSpecialty?: boolean
+  /** 展示状态筛选 */
+  status?: string | null
+}
+
+/** 分页查询年度科目（跨年度平铺） */
+export function fetchExamYearSubjectPage(params: ExamYearSubjectListQuery) {
+  return request<PageData<ExamYearSubjectVO>>({
+    url: '/exam/year-subjects',
+    method: 'get',
+    params,
+  })
+}
+
+/** 查询年度科目详情 */
+export function fetchExamYearSubjectDetail(id: string) {
+  return request<ExamYearSubjectVO>({
+    url: `/exam/year-subjects/${id}`,
+    method: 'get',
+  })
+}
+
+/** 把科目添加到年度，返回新记录的字符串ID */
+export function createExamYearSubject(body: ExamYearSubjectSaveBody) {
+  return request<string>({
+    url: '/exam/year-subjects',
+    method: 'post',
+    data: body,
+  })
+}
+
+/** 修改年度科目。注意 id 在路径上，请求体里的 id 会被后端忽略 */
+export function updateExamYearSubject(id: string, body: ExamYearSubjectSaveBody) {
+  return request<void>({
+    url: `/exam/year-subjects/${id}`,
+    method: 'put',
+    data: body,
+  })
+}
+
+/** 从年度移除科目（逻辑删除；已被专业方向引用时会被拒绝） */
+export function deleteExamYearSubject(id: string) {
+  return request<void>({
+    url: `/exam/year-subjects/${id}`,
+    method: 'delete',
+  })
+}
