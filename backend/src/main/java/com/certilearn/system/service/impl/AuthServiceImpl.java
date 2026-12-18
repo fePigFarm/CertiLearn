@@ -4,14 +4,17 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.certilearn.common.config.JwtProperties;
 import com.certilearn.common.exception.BizException;
 import com.certilearn.common.result.ResultCode;
+import com.certilearn.security.CaptchaService;
 import com.certilearn.security.JwtUtil;
 import com.certilearn.security.LoginSession;
 import com.certilearn.security.SessionStore;
 import com.certilearn.system.dto.LoginDTO;
+import com.certilearn.system.dto.RegisterDTO;
 import com.certilearn.system.entity.SysUser;
 import com.certilearn.system.mapper.SysUserMapper;
 import com.certilearn.system.service.AuthService;
 import com.certilearn.system.vo.LoginVO;
+import com.certilearn.system.vo.MeVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -49,17 +52,20 @@ public class AuthServiceImpl implements AuthService {
     private final JwtUtil jwtUtil;
     private final SessionStore sessionStore;
     private final JwtProperties jwtProperties;
+    private final CaptchaService captchaService;
 
     public AuthServiceImpl(SysUserMapper sysUserMapper,
                            PasswordEncoder passwordEncoder,
                            JwtUtil jwtUtil,
                            SessionStore sessionStore,
-                           JwtProperties jwtProperties) {
+                           JwtProperties jwtProperties,
+                           CaptchaService captchaService) {
         this.sysUserMapper = sysUserMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.sessionStore = sessionStore;
         this.jwtProperties = jwtProperties;
+        this.captchaService = captchaService;
     }
 
     @Override
@@ -125,4 +131,64 @@ public class AuthServiceImpl implements AuthService {
      */
     private static final String DUMMY_HASH =
             "$2y$10$GGjEz25PLPEHzIrnE/421eqa/nYfKGxaNqNvqABVPtZ3loLUzRTmW";
+
+    @Override
+    public void register(RegisterDTO dto) {
+        // ① 校验验证码。放在最前面，因为它是最便宜的检查（一次 Redis 查询），
+        //    能在花任何数据库或 CPU 成本之前拦掉脚本请求。
+        //    若先查库、先算 BCrypt，脚本仍能消耗连接池和 CPU，验证码就失去意义。
+        if (!captchaService.verify(dto.getCaptchaKey(), dto.getCaptchaCode())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "验证码错误或已过期");
+        }
+
+        // ② 查重。应用层先查一次是为了给出友好提示（409「用户名已存在」）；
+        //    并发下仍可能两个请求同时通过这一步，最终由数据库唯一索引 uk_username 兜底，
+        //    冲突时抛 DuplicateKeyException，被 GlobalExceptionHandler 转成 409。
+        Long count = sysUserMapper.selectCount(
+                new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, dto.getUsername()));
+        if (count != null && count > 0) {
+            throw new BizException(ResultCode.CONFLICT, "用户名已存在");
+        }
+
+        // ③ 生成密码哈希并写入。这是全系统唯一把密码哈希持久化的地方——
+        //    登录时的 matches 也会算出哈希，但只用于比对，随即丢弃。
+        //    明文密码在此之后不再被任何代码引用，随 DTO 一起被回收。
+        String passwordHash = passwordEncoder.encode(dto.getPassword());
+
+        // ④ 写入。不设置角色：新用户能登录但无任何权限，需管理员授权。
+        //    若这里自动分配 ROLE_ADMIN，任何人注册都能获得最高权限。
+        SysUser user = new SysUser();
+        user.setUsername(dto.getUsername());
+        user.setPasswordHash(passwordHash);
+        // 昵称为空时回退用 username，避免前端显示空白
+        user.setNickname(dto.getNickname() == null || dto.getNickname().isBlank()
+                ? dto.getUsername() : dto.getNickname());
+        user.setStatus("ENABLED");
+        sysUserMapper.insert(user);
+
+        log.info("注册成功 userId={} username={}", user.getId(), user.getUsername());
+    }
+
+    @Override
+    public MeVO me(Long userId, List<String> permissions) {
+        // 只查一次库拿 username / nickname。
+        // 这两个字段没有放进 SecurityContext，也没有放进 Redis 会话——
+        // 它们是「展示信息」，不是「鉴权信息」，没必要为了省一次查询而扩大会话体积。
+        // 且本接口只在页面刷新时调用，不属于高频路径。
+        SysUser user = sysUserMapper.selectById(userId);
+
+        MeVO vo = new MeVO();
+        vo.setUserId(userId);
+        vo.setPermissions(permissions);
+
+        if (user != null) {
+            vo.setUsername(user.getUsername());
+            vo.setNickname(user.getNickname());
+        }
+        // user 为 null 时（账号刚被物理删除但会话还在），
+        // 只返回 userId 和权限，前端会因缺少用户名而判定为异常状态。
+        // 正常情况下过滤器的会话校验会先拦掉这种情况。
+
+        return vo;
+    }
 }

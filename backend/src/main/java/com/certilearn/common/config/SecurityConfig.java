@@ -85,6 +85,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // 登录接口必须放行，否则没 token 的人永远登录不了
                         .requestMatchers("/auth/login").permitAll()
+                        // 验证码是注册/登录的前置步骤，此时用户必然没有 token
+                        .requestMatchers("/auth/captcha").permitAll()
+                        // 注册接口：新用户没有账号，不可能带 token
+                        .requestMatchers("/auth/register").permitAll()
                         // 接口文档放行，方便开发期调试
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // 其余全部要求已认证
