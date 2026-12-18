@@ -3,9 +3,12 @@ package com.certilearn.exam.controller.admin;
 import com.certilearn.exam.dto.ExamProjectSaveDTO;
 import com.certilearn.exam.dto.ExamProjectYearSaveDTO;
 import com.certilearn.exam.service.ExamProjectService;
+import com.certilearn.support.AuthMockMvc;
+import com.certilearn.system.service.AuthService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -32,7 +35,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ExamProjectYearAdminControllerTest {
 
     @Autowired
-    private MockMvc mvc;
+    private MockMvc mockMvc;
+    @Autowired
+    private AuthService authService;
+
+    /** 自动携带 JWT 的 MockMvc。认证本身由 JwtAuthenticationFilterTest 覆盖 */
+    private AuthMockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = new AuthMockMvc(mockMvc, authService);
+    }
+
     @Autowired
     private ObjectMapper json;
     @Autowired

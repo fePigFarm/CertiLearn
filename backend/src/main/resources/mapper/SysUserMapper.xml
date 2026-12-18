@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  后台用户 Mapper XML。
+
+  这个文件只有一个查询：五表联查取权限码。
+  单表 CRUD 全部由 BaseMapper 提供，不需要在这里写。
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  namespace 必须与 Mapper 接口的全限定名完全一致。
+  写错时报 "Invalid bound statement (not found)"，不会提示是 namespace 拼错。
+-->
+<mapper namespace="com.certilearn.system.mapper.SysUserMapper">
+
+    <!--
+      查询用户拥有的全部权限码。
+
+      链路（4 次 JOIN 走完 5 张表）：
+        sys_user u
+          JOIN sys_user_role ur      用户 → 关联
+          JOIN sys_role r            关联 → 角色
+          JOIN sys_role_permission rp 角色 → 关联
+          JOIN sys_permission p      关联 → 权限码
+
+      为什么用 INNER JOIN 而不是 LEFT JOIN：
+        这里要的是「实际拥有的权限」。用户没角色、角色没权限时，
+        应该返回空列表，而不是返回一行带 null 的记录。
+        INNER JOIN 天然满足这个语义。
+
+      为什么三个表都要写 deleted = 0：
+        MyBatis-Plus 的 @TableLogic 只对 BaseMapper 的内置方法自动生效。
+        手写 SQL 完全不受它管辖，必须自己加条件。
+        漏掉的后果：已删除角色的权限仍然会被查出来，等于权限撤销失效。
+
+      为什么还要 status = 'ENABLED'：
+        deleted 和 status 是两件事：
+          deleted = 1  → 记录作废，不再存在
+          status = DISABLED → 记录还在，但暂时不生效
+        停用的角色/权限不应参与鉴权。
+
+      为什么不加 DISTINCT：
+        sys_user_role 有 uk_user_role(user_id, role_id) 唯一索引，
+        sys_role_permission 有 uk_role_permission(role_id, permission_id) 唯一索引。
+        同一用户不会重复绑定同一角色，同一角色不会重复绑定同一权限，
+        因此结果天然无重复。加 DISTINCT 反而多一次排序开销。
+        （例外：若一个用户有多个角色且这些角色共享同一权限，仍会重复，
+          此时业务上应去重。当前只有一个角色，暂不处理。）
+
+      resultType 用 String 而不是 resultMap：
+        只查一列，直接映射到 String 即可，无需自定义映射规则。
+    -->
+    <select id="selectPermissionCodesByUserId" resultType="java.lang.String">
+        SELECT p.code
+        FROM sys_user u
+                 INNER JOIN sys_user_role ur ON ur.user_id = u.id
+                 INNER JOIN sys_role r ON r.id = ur.role_id
+                 INNER JOIN sys_role_permission rp ON rp.role_id = r.id
+                 INNER JOIN sys_permission p ON p.id = rp.permission_id
+        WHERE u.id = #{userId}
+          AND u.deleted = 0
+          AND r.deleted = 0
+          AND p.deleted = 0
+          AND r.status = 'ENABLED'
+          AND p.status = 'ENABLED'
+        ORDER BY p.id
+    </select>
+
+</mapper>

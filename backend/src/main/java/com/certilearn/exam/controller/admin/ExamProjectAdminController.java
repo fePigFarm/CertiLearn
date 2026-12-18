@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -87,6 +88,7 @@ public class ExamProjectAdminController {
     @Operation(
             summary = "分页查询考试项目",
             description = "支持按关键字（匹配名称或编码）、状态、主推年度筛选；按排序值升序、创建时间倒序排列")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).PROJECT_VIEW)")
     @GetMapping
     public Result<PageResult<ExamProjectAdminVO>> page(
             @Parameter(description = "查询条件，分页参数有默认值")
@@ -101,6 +103,7 @@ public class ExamProjectAdminController {
      * @return 统一响应，{@code data} 为项目详情
      */
     @Operation(summary = "查询考试项目详情")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).PROJECT_VIEW)")
     @GetMapping("/{id}")
     public Result<ExamProjectAdminVO> detail(
             @Parameter(description = "考试项目ID", required = true)
@@ -122,6 +125,7 @@ public class ExamProjectAdminController {
      * @return 统一响应，{@code data} 为新建项目的ID
      */
     @Operation(summary = "新建考试项目", description = "项目编码需唯一；编码为空时不校验唯一性")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).PROJECT_ADD)")
     @PostMapping
     public Result<Long> create(
             @Parameter(description = "项目信息", required = true)
@@ -141,6 +145,7 @@ public class ExamProjectAdminController {
      * @return 成功响应，无数据
      */
     @Operation(summary = "修改考试项目", description = "路径 id 优先；未传的字段保持原值")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).PROJECT_UPDATE)")
     @PutMapping("/{id}")
     public Result<Void> update(
             @Parameter(description = "考试项目ID", required = true)
@@ -162,6 +167,7 @@ public class ExamProjectAdminController {
      * @return 成功响应，无数据
      */
     @Operation(summary = "删除考试项目", description = "逻辑删除，数据保留")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).PROJECT_DELETE)")
     @DeleteMapping("/{id}")
     public Result<Void> delete(
             @Parameter(description = "考试项目ID", required = true)

@@ -9,6 +9,7 @@ import com.certilearn.exam.vo.admin.ExamProjectYearAdminVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import jakarta.validation.constraints.Positive;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,18 +38,21 @@ public class ExamProjectYearAdminController {
 
     @Operation(summary = "分页查询考试年度",
             description = "支持跨项目查询，按项目ID、项目名或编码、年份、报名状态、展示状态筛选")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).YEAR_VIEW)")
     @GetMapping
     public Result<PageResult<ExamProjectYearAdminVO>> page(@Valid ExamProjectYearQuery query) {
         return Result.ok(examProjectYearService.page(query));
     }
 
     @Operation(summary = "查询考试年度详情")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).YEAR_VIEW)")
     @GetMapping("/{id}")
     public Result<ExamProjectYearAdminVO> detail(@PathVariable @Positive Long id) {
         return Result.ok(examProjectYearService.detail(id));
     }
 
     @Operation(summary = "创建考试年度", description = "返回字符串ID，避免 JavaScript 丢失雪花ID精度")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).YEAR_ADD)")
     @PostMapping
     public Result<String> create(@RequestBody @Valid ExamProjectYearSaveDTO dto) {
         return Result.ok(examProjectYearService.create(dto).toString());
@@ -56,6 +60,7 @@ public class ExamProjectYearAdminController {
 
     @Operation(summary = "修改考试年度",
             description = "必填字段须完整提交；description 为 null 或省略时清空。有年度科目时不能换项目")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).YEAR_UPDATE)")
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable @Positive Long id,
                                @RequestBody @Valid ExamProjectYearSaveDTO dto) {
@@ -65,6 +70,7 @@ public class ExamProjectYearAdminController {
 
     @Operation(summary = "删除考试年度",
             description = "逻辑删除；存在有效年度科目引用时拒绝。删除后允许新建同项目同年度记录")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).YEAR_DELETE)")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable @Positive Long id) {
         examProjectYearService.delete(id);

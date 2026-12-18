@@ -9,6 +9,7 @@ import com.certilearn.exam.vo.admin.ExamSpecialtyAdminVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import jakarta.validation.constraints.Positive;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -61,12 +62,14 @@ public class ExamSpecialtyAdminController {
     @Operation(summary = "分页查询专业方向",
             description = "支持跨科目查询。可按年度科目下钻、按名称或编码搜索、按状态筛选；"
                     + "返回结果含父级科目、项目与年度")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).SPECIALTY_VIEW)")
     @GetMapping
     public Result<PageResult<ExamSpecialtyAdminVO>> page(@Valid ExamSpecialtyQuery query) {
         return Result.ok(examSpecialtyService.page(query));
     }
 
     @Operation(summary = "查询专业方向详情")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).SPECIALTY_VIEW)")
     @GetMapping("/{id}")
     public Result<ExamSpecialtyAdminVO> detail(@PathVariable @Positive Long id) {
         return Result.ok(examSpecialtyService.detail(id));
@@ -81,6 +84,7 @@ public class ExamSpecialtyAdminController {
     @Operation(summary = "新增专业方向",
             description = "只能挂在「专业科目」下，挂到公共科目会被拒绝；"
                     + "同一科目下专业编码不能重复。返回字符串ID")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).SPECIALTY_ADD)")
     @PostMapping
     public Result<String> create(@RequestBody @Valid ExamSpecialtySaveDTO dto) {
         return Result.ok(examSpecialtyService.create(dto).toString());
@@ -93,6 +97,7 @@ public class ExamSpecialtyAdminController {
      */
     @Operation(summary = "修改专业方向",
             description = "必填字段须完整提交。若更换所属年度科目，会重新校验其是否为专业科目")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).SPECIALTY_UPDATE)")
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable @Positive Long id,
                                @RequestBody @Valid ExamSpecialtySaveDTO dto) {
@@ -109,6 +114,7 @@ public class ExamSpecialtyAdminController {
      */
     @Operation(summary = "删除专业方向",
             description = "逻辑删除。专业无下游引用，删除后允许重新添加同编码专业")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).SPECIALTY_DELETE)")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable @Positive Long id) {
         examSpecialtyService.delete(id);
