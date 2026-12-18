@@ -16,6 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
@@ -346,6 +347,32 @@ public class GlobalExceptionHandler {
     public Result<Void> handleException(Exception e, HttpServletRequest request) {
         log.error("未捕获异常 uri={} method={}", request.getRequestURI(), request.getMethod(), e);
         return Result.fail(ResultCode.SERVER_ERROR);
+    }
+
+    // =====================================================================
+    // 9. 授权失败（403）
+    // =====================================================================
+
+    /**
+     * 已登录但无权限访问该资源。
+     *
+     * <p><b>为什么必须单独处理</b>：{@code @PreAuthorize} 拒绝时抛
+     * {@link AccessDeniedException}，它发生在 Controller 方法调用期间，
+     * 属于 {@code DispatcherServlet} 之后，因此会落到本类的兜底 handler
+     * {@link #handleException}，被转成 500「服务器繁忙」。</p>
+     *
+     * <p>症状是：用户明明是无权限，却看到"服务器繁忙"，日志里只有一条
+     * 「未捕获异常」，排查时完全看不出是权限问题。</p>
+     *
+     * <p><b>与 401 的分工</b>：401 表示「不知道你是谁」（过滤器链抛出，
+     * 由 {@code SecurityConfig} 的 {@code AuthenticationEntryPoint} 处理）；
+     * 403 表示「知道你是谁，但你不能做这件事」（本方法处理）。</p>
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public Result<Void> handleAccessDenied(AccessDeniedException e, HttpServletRequest request) {
+        log.warn("权限不足 uri={} method={} message={}",
+                request.getRequestURI(), request.getMethod(), e.getMessage());
+        return Result.fail(ResultCode.FORBIDDEN);
     }
 
     // =====================================================================

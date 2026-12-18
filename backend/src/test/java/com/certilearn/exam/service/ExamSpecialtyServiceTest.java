@@ -307,12 +307,16 @@ class ExamSpecialtyServiceTest {
     @DisplayName("列表：父级被删后专业仍可见，父级字段为空（LEFT JOIN 语义）")
     void pageKeepsRowWhenParentDeleted() {
         Fixture f = fixture("一级建造师", 2026, "专业工程管理与实务", true);
-        Long id = service.create(dto(f.yearSubjectId, "建筑工程", "BUILDING"));
+        // 用随机 token 做名称，避免撞上开发库里已有的真实专业数据。
+        // 本方法断言的是"绝对条数"，若关键字过于宽泛（如"建筑工程"），
+        // 开发库中任何含该词的数据都会让断言失败。
+        String token = "LJ" + UUID.randomUUID().toString().substring(0, 8);
+        Long id = service.create(dto(f.yearSubjectId, token + "-建筑工程", "BUILDING"));
 
         jdbc.update("UPDATE exam_year_subject SET deleted = 1 WHERE id = ?", f.yearSubjectId);
 
         ExamSpecialtyQuery query = new ExamSpecialtyQuery();
-        query.setKeyword("建筑工程");
+        query.setKeyword(token);
         PageResult<ExamSpecialtyAdminVO> page = service.page(query);
 
         assertEquals(1L, page.getTotal(), "专业本身不应因父级被删而消失");

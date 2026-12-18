@@ -9,6 +9,7 @@ import com.certilearn.exam.vo.admin.ExamYearSubjectAdminVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import jakarta.validation.constraints.Positive;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -72,12 +73,14 @@ public class ExamYearSubjectAdminController {
     @Operation(summary = "分页查询年度科目",
             description = "支持跨年度查询。可按年度下钻、按科目反查、按分类/状态/名称快照筛选；"
                     + "返回结果含项目名、考试年度与基础科目名")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).YEAR_SUBJECT_VIEW)")
     @GetMapping
     public Result<PageResult<ExamYearSubjectAdminVO>> page(@Valid ExamYearSubjectQuery query) {
         return Result.ok(examYearSubjectService.page(query));
     }
 
     @Operation(summary = "查询年度科目详情")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).YEAR_SUBJECT_VIEW)")
     @GetMapping("/{id}")
     public Result<ExamYearSubjectAdminVO> detail(@PathVariable @Positive Long id) {
         return Result.ok(examYearSubjectService.detail(id));
@@ -95,6 +98,7 @@ public class ExamYearSubjectAdminController {
     @Operation(summary = "添加科目到年度",
             description = "年度与科目必须属于同一项目；同一年度下不能重复添加同一门课。"
                     + "nameSnapshot 通常预填科目名，允许修改。返回字符串ID")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).YEAR_SUBJECT_ADD)")
     @PostMapping
     public Result<String> create(@RequestBody @Valid ExamYearSubjectSaveDTO dto) {
         return Result.ok(examYearSubjectService.create(dto).toString());
@@ -111,6 +115,7 @@ public class ExamYearSubjectAdminController {
     @Operation(summary = "修改年度科目",
             description = "必填字段须完整提交；description 为 null 或省略时清空。"
                     + "更换年度或科目时会重新校验同项目与重复关联")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).YEAR_SUBJECT_UPDATE)")
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable @Positive Long id,
                                @RequestBody @Valid ExamYearSubjectSaveDTO dto) {
@@ -129,6 +134,7 @@ public class ExamYearSubjectAdminController {
      */
     @Operation(summary = "从年度移除科目",
             description = "逻辑删除；已被专业方向引用时拒绝。删除后可重新添加同一门课")
+    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).YEAR_SUBJECT_DELETE)")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable @Positive Long id) {
         examYearSubjectService.delete(id);

@@ -3,9 +3,12 @@ package com.certilearn.exam.controller.admin;
 import com.certilearn.exam.dto.ExamProjectSaveDTO;
 import com.certilearn.exam.dto.ExamSubjectSaveDTO;
 import com.certilearn.exam.service.ExamProjectService;
+import com.certilearn.support.AuthMockMvc;
+import com.certilearn.system.service.AuthService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,7 +43,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ExamSubjectAdminControllerTest {
 
     @Autowired
-    private MockMvc mvc;
+    private MockMvc mockMvc;
+    @Autowired
+    private AuthService authService;
+
+    /**
+     * 自动携带 JWT 的 MockMvc。
+     *
+     * <p>接入 JWT 过滤器后，所有受保护接口都要求 Authorization 头。
+     * 本类的关注点是「请求/响应契约」，不是认证，所以用包装类自动登录并带头。
+     * 认证本身由 {@code JwtAuthenticationFilterTest} 专门覆盖。</p>
+     */
+    private AuthMockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = new AuthMockMvc(mockMvc, authService);
+    }
+
     @Autowired
     private ObjectMapper json;
     @Autowired
