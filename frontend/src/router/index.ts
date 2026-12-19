@@ -141,12 +141,36 @@ const routes: RouteRecordRaw[] = [
     ],
   },
 
-  // ---- 平台管理后台 ----
+  // ---- 平台管理后台：同样嵌套在 AdminLayout 下 ----
   {
     path: '/system',
-    name: 'system',
-    component: () => import('@/views/system/IndexView.vue'),
-    meta: { title: '平台管理后台' },
+    component: () => import('@/layouts/AdminLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'system-home',
+        component: () => import('@/views/system/IndexView.vue'),
+        meta: { title: '平台管理后台' },
+      },
+      {
+        path: 'users',
+        name: 'system-users',
+        component: () => import('@/views/system/UserListView.vue'),
+        meta: { title: '用户管理', permission: PERMISSIONS.SYS_USER_VIEW },
+      },
+      {
+        path: 'roles',
+        name: 'system-roles',
+        component: () => import('@/views/system/RoleListView.vue'),
+        meta: { title: '角色管理', permission: PERMISSIONS.SYS_ROLE_VIEW },
+      },
+      {
+        path: 'permissions',
+        name: 'system-permissions',
+        component: () => import('@/views/system/PermissionListView.vue'),
+        meta: { title: '权限列表', permission: PERMISSIONS.SYS_PERMISSION_VIEW },
+      },
+    ],
   },
 
   // ---- 兜底 ----
