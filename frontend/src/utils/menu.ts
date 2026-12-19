@@ -119,6 +119,32 @@ export const TEACHING_MENU: MenuGroup[] = [
       { title: '退款处理', desc: '处理整单模拟退款与权益回收', available: false },
     ],
   },
+  {
+    title: '系统管理',
+    items: [
+      {
+        title: '用户管理',
+        desc: '维护后台账号、启用状态与角色分配',
+        path: '/system/users',
+        available: true,
+        permission: PERMISSIONS.SYS_USER_VIEW,
+      },
+      {
+        title: '角色管理',
+        desc: '维护角色及其拥有的权限',
+        path: '/system/roles',
+        available: true,
+        permission: PERMISSIONS.SYS_ROLE_VIEW,
+      },
+      {
+        title: '权限列表',
+        desc: '查看系统内全部权限码及其被引用情况',
+        path: '/system/permissions',
+        available: true,
+        permission: PERMISSIONS.SYS_PERMISSION_VIEW,
+      },
+    ],
+  },
 ]
 
 /**

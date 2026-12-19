@@ -54,6 +54,21 @@ export const PERMISSIONS = {
   SPECIALTY_ADD: 'exam:specialty:add',
   SPECIALTY_UPDATE: 'exam:specialty:update',
   SPECIALTY_DELETE: 'exam:specialty:delete',
+
+  // ---- 系统管理：用户 ----
+  SYS_USER_VIEW: 'system:user:view',
+  SYS_USER_ADD: 'system:user:add',
+  SYS_USER_UPDATE: 'system:user:update',
+  SYS_USER_DELETE: 'system:user:delete',
+
+  // ---- 系统管理：角色 ----
+  SYS_ROLE_VIEW: 'system:role:view',
+  SYS_ROLE_ADD: 'system:role:add',
+  SYS_ROLE_UPDATE: 'system:role:update',
+  SYS_ROLE_DELETE: 'system:role:delete',
+
+  // ---- 系统管理：权限（只读，权限码随代码发布变更）----
+  SYS_PERMISSION_VIEW: 'system:permission:view',
 } as const
 
 /** 所有权限码的联合类型 */
