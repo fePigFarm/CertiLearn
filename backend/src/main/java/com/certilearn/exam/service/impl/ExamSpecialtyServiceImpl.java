@@ -3,6 +3,7 @@ package com.certilearn.exam.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
@@ -22,6 +23,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+
+import java.util.List;
 
 /**
  * 专业方向业务实现。
@@ -56,11 +59,14 @@ public class ExamSpecialtyServiceImpl implements ExamSpecialtyService {
 
     private final ExamSpecialtyMapper examSpecialtyMapper;
     private final ExamYearSubjectMapper examYearSubjectMapper;
+    private final UserNameResolver userNameResolver;
 
     public ExamSpecialtyServiceImpl(ExamSpecialtyMapper examSpecialtyMapper,
-                                    ExamYearSubjectMapper examYearSubjectMapper) {
+                                    ExamYearSubjectMapper examYearSubjectMapper,
+                                 UserNameResolver userNameResolver) {
         this.examSpecialtyMapper = examSpecialtyMapper;
         this.examYearSubjectMapper = examYearSubjectMapper;
+        this.userNameResolver = userNameResolver;
     }
 
     // =====================================================================
@@ -87,7 +93,11 @@ public class ExamSpecialtyServiceImpl implements ExamSpecialtyService {
         IPage<ExamSpecialtyWithDetail> page = examSpecialtyMapper.selectPageWithDetail(
                 new Page<>(criteria.getPageNum(), criteria.getPageSize()), criteria);
 
-        return PageResult.of(page, ExamSpecialtyAdminConverter::toVO);
+        PageResult<ExamSpecialtyAdminVO> result = PageResult.of(page, ExamSpecialtyAdminConverter::toVO);
+        userNameResolver.fill(result.getList(),
+                ExamSpecialtyAdminVO::getCreatedBy, ExamSpecialtyAdminVO::setCreatedByName,
+                ExamSpecialtyAdminVO::getUpdatedBy, ExamSpecialtyAdminVO::setUpdatedByName);
+        return result;
     }
 
     @Override
@@ -99,7 +109,11 @@ public class ExamSpecialtyServiceImpl implements ExamSpecialtyService {
         if (row == null) {
             throw new BizException(ResultCode.NOT_FOUND, "专业不存在");
         }
-        return ExamSpecialtyAdminConverter.toVO(row);
+        ExamSpecialtyAdminVO vo = ExamSpecialtyAdminConverter.toVO(row);
+        userNameResolver.fill(List.of(vo),
+                ExamSpecialtyAdminVO::getCreatedBy, ExamSpecialtyAdminVO::setCreatedByName,
+                ExamSpecialtyAdminVO::getUpdatedBy, ExamSpecialtyAdminVO::setUpdatedByName);
+        return vo;
     }
 
     // =====================================================================

@@ -62,8 +62,8 @@ public interface SysRolePermissionMapper {
      * @return 插入的行数
      */
     @Insert("""
-            INSERT INTO sys_role_permission (id, role_id, permission_id)
-            VALUES (#{id}, #{roleId}, #{permissionId})
+            INSERT INTO sys_role_permission (id, role_id, permission_id, created_by)
+            VALUES (#{id}, #{roleId}, #{permissionId}, #{createdBy})
             """)
     int insert(@Param("id") Long id,
                @Param("roleId") Long roleId,

@@ -86,6 +86,12 @@ public class ExamSpecialtyAdminVO implements Serializable {
     @JsonLongToString
     private Long updatedBy;
 
+    /** 创建人显示名：昵称优先，为空时用账号；用户已删除时为 null */
+    private String createdByName;
+
+    /** 更新人显示名：昵称优先，为空时用账号；用户已删除时为 null */
+    private String updatedByName;
+
     /** 创建时间 */
     private LocalDateTime createdAt;
 

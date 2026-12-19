@@ -56,4 +56,18 @@ public class SysUserAdminVO implements Serializable {
      * <p>列表页展示用，避免前端拿到 roleIds 后还要自己查一遍角色表。</p>
      */
     private List<String> roleNames;
+    /** 创建人ID，指向 {@code sys_user.id} */
+    @JsonLongToString
+    private Long createdBy;
+
+    /** 创建人显示名：昵称优先，为空时用账号；用户已删除时为 null */
+    private String createdByName;
+
+    /** 更新人ID，指向 {@code sys_user.id} */
+    @JsonLongToString
+    private Long updatedBy;
+
+    /** 更新人显示名：昵称优先，为空时用账号；用户已删除时为 null */
+    private String updatedByName;
+
 }

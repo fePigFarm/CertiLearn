@@ -41,6 +41,10 @@ export interface ExamProjectVO {
   createdBy: string | null
   /** 更新人ID，字符串形式 */
   updatedBy: string | null
+  /** 创建人显示名：昵称优先，为空时用账号 */
+  createdByName: string | null
+  /** 更新人显示名：昵称优先，为空时用账号 */
+  updatedByName: string | null
   /** 创建时间，ISO-8601 字符串 */
   createdAt: string | null
   /** 更新时间，ISO-8601 字符串 */
@@ -179,6 +183,10 @@ export interface ExamProjectYearVO {
   createdBy: string | null
   /** 更新人ID */
   updatedBy: string | null
+  /** 创建人显示名：昵称优先，为空时用账号 */
+  createdByName: string | null
+  /** 更新人显示名：昵称优先，为空时用账号 */
+  updatedByName: string | null
   /** 创建时间 */
   createdAt: string | null
   /** 更新时间 */
@@ -317,6 +325,10 @@ export interface ExamSubjectVO {
   createdBy: string | null
   /** 更新人ID，字符串形式 */
   updatedBy: string | null
+  /** 创建人显示名：昵称优先，为空时用账号 */
+  createdByName: string | null
+  /** 更新人显示名：昵称优先，为空时用账号 */
+  updatedByName: string | null
   /** 创建时间，ISO-8601 字符串 */
   createdAt: string | null
   /** 更新时间，ISO-8601 字符串 */
@@ -475,6 +487,10 @@ export interface ExamYearSubjectVO {
   createdBy: string | null
   /** 更新人ID */
   updatedBy: string | null
+  /** 创建人显示名：昵称优先，为空时用账号 */
+  createdByName: string | null
+  /** 更新人显示名：昵称优先，为空时用账号 */
+  updatedByName: string | null
   /** 创建时间 */
   createdAt: string | null
   /** 更新时间 */
@@ -649,6 +665,10 @@ export interface ExamSpecialtyVO {
   createdBy: string | null
   /** 更新人ID */
   updatedBy: string | null
+  /** 创建人显示名：昵称优先，为空时用账号 */
+  createdByName: string | null
+  /** 更新人显示名：昵称优先，为空时用账号 */
+  updatedByName: string | null
   /** 创建时间 */
   createdAt: string | null
   /** 更新时间 */

@@ -3,6 +3,7 @@ package com.certilearn.exam.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -37,11 +39,14 @@ public class ExamProjectYearServiceImpl implements ExamProjectYearService {
 
     private final ExamProjectYearMapper examProjectYearMapper;
     private final ExamProjectMapper examProjectMapper;
+    private final UserNameResolver userNameResolver;
 
     public ExamProjectYearServiceImpl(ExamProjectYearMapper examProjectYearMapper,
-                                      ExamProjectMapper examProjectMapper) {
+                                      ExamProjectMapper examProjectMapper,
+                                 UserNameResolver userNameResolver) {
         this.examProjectYearMapper = examProjectYearMapper;
         this.examProjectMapper = examProjectMapper;
+        this.userNameResolver = userNameResolver;
     }
 
     @Override
@@ -61,7 +66,11 @@ public class ExamProjectYearServiceImpl implements ExamProjectYearService {
         }
         IPage<ExamProjectYearWithProject> page = examProjectYearMapper.selectPageWithProject(
                 new Page<>(criteria.getPageNum(), criteria.getPageSize()), criteria);
-        return PageResult.of(page, ExamProjectYearAdminConverter::toVOFromJoin);
+        PageResult<ExamProjectYearAdminVO> result = PageResult.of(page, ExamProjectYearAdminConverter::toVOFromJoin);
+        userNameResolver.fill(result.getList(),
+                ExamProjectYearAdminVO::getCreatedBy, ExamProjectYearAdminVO::setCreatedByName,
+                ExamProjectYearAdminVO::getUpdatedBy, ExamProjectYearAdminVO::setUpdatedByName);
+        return result;
     }
 
     @Override
@@ -69,10 +78,14 @@ public class ExamProjectYearServiceImpl implements ExamProjectYearService {
         ExamProjectYear entity = requireYear(id, false);
         ExamProject project = examProjectMapper.selectById(entity.getProjectId());
         // 历史数据的项目可能已被删除；保留年度记录，项目展示字段返回 null。
-        return ExamProjectYearAdminConverter.toVO(entity,
+        ExamProjectYearAdminVO vo = ExamProjectYearAdminConverter.toVO(entity,
                 project == null ? null : project.getName(),
                 project == null ? null : project.getCode(),
                 project == null ? null : project.getMainYear());
+        userNameResolver.fill(List.of(vo),
+                ExamProjectYearAdminVO::getCreatedBy, ExamProjectYearAdminVO::setCreatedByName,
+                ExamProjectYearAdminVO::getUpdatedBy, ExamProjectYearAdminVO::setUpdatedByName);
+        return vo;
     }
 
     @Override

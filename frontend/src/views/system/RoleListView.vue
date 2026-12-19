@@ -395,6 +395,9 @@ onMounted(() => {
             </el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="更新人" width="110" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.updatedByName || '-' }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="220" fixed="right" align="center">
           <template #default="{ row }">
             <el-button

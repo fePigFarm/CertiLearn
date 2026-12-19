@@ -2,6 +2,7 @@ package com.certilearn.system.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
@@ -57,15 +58,18 @@ public class SysRoleServiceImpl implements SysRoleService {
     private final SysRolePermissionMapper rolePermissionMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SessionStore sessionStore;
+    private final UserNameResolver userNameResolver;
 
     public SysRoleServiceImpl(SysRoleMapper roleMapper,
                               SysRolePermissionMapper rolePermissionMapper,
                               SysUserRoleMapper userRoleMapper,
-                              SessionStore sessionStore) {
+                              SessionStore sessionStore,
+                                 UserNameResolver userNameResolver) {
         this.roleMapper = roleMapper;
         this.rolePermissionMapper = rolePermissionMapper;
         this.userRoleMapper = userRoleMapper;
         this.sessionStore = sessionStore;
+        this.userNameResolver = userNameResolver;
     }
 
     // ========================================================================
@@ -360,13 +364,17 @@ public class SysRoleServiceImpl implements SysRoleService {
                         SysUserRoleMapper.RoleUsage::getRoleId,
                         SysUserRoleMapper.RoleUsage::getUsageCount));
 
-        return roles.stream().map(role -> {
+        List<SysRoleAdminVO> vos = roles.stream().map(role -> {
             SysRoleAdminVO vo = toVO(role);
             // 未在 Map 中的角色表示没有权限/没有用户，补空值
             vo.setPermissionIds(permissionMap.getOrDefault(role.getId(), List.of()));
             vo.setUserCount(userCountMap.getOrDefault(role.getId(), 0L));
             return vo;
         }).toList();
+        userNameResolver.fill(vos,
+                SysRoleAdminVO::getCreatedBy, SysRoleAdminVO::setCreatedByName,
+                SysRoleAdminVO::getUpdatedBy, SysRoleAdminVO::setUpdatedByName);
+        return vos;
     }
 
     /** 实体转 VO，不包含关联字段 */

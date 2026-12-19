@@ -3,6 +3,7 @@ package com.certilearn.exam.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
@@ -64,11 +65,14 @@ public class ExamSubjectServiceImpl implements ExamSubjectService {
 
     private final ExamSubjectMapper examSubjectMapper;
     private final ExamProjectMapper examProjectMapper;
+    private final UserNameResolver userNameResolver;
 
     public ExamSubjectServiceImpl(ExamSubjectMapper examSubjectMapper,
-                                  ExamProjectMapper examProjectMapper) {
+                                  ExamProjectMapper examProjectMapper,
+                                 UserNameResolver userNameResolver) {
         this.examSubjectMapper = examSubjectMapper;
         this.examProjectMapper = examProjectMapper;
+        this.userNameResolver = userNameResolver;
     }
 
     // =====================================================================
@@ -135,12 +139,16 @@ public class ExamSubjectServiceImpl implements ExamSubjectService {
         // 结果：不管一页 10 条还是 100 条，都只多 1 次 SQL。
         // Map 的 key 是项目ID，下面按 entity.getProjectId() 直接取，无需再查库。
         Map<Long, ExamProject> projectMap = loadProjects(records);
-        return PageResult.of(page, entity -> {
+        PageResult<ExamSubjectAdminVO> result = PageResult.of(page, entity -> {
             ExamProject project = projectMap.get(entity.getProjectId());
             return ExamSubjectAdminConverter.toVO(entity,
                     project == null ? null : project.getName(),
                     project == null ? null : project.getCode());
         });
+        userNameResolver.fill(result.getList(),
+                ExamSubjectAdminVO::getCreatedBy, ExamSubjectAdminVO::setCreatedByName,
+                ExamSubjectAdminVO::getUpdatedBy, ExamSubjectAdminVO::setUpdatedByName);
+        return result;
     }
 
     @Override
@@ -148,9 +156,13 @@ public class ExamSubjectServiceImpl implements ExamSubjectService {
         ExamSubject entity = requireSubject(id, false);
         // 项目可能已被逻辑删除，此时项目字段为 null，前端兜底展示
         ExamProject project = examProjectMapper.selectById(entity.getProjectId());
-        return ExamSubjectAdminConverter.toVO(entity,
+        ExamSubjectAdminVO vo = ExamSubjectAdminConverter.toVO(entity,
                 project == null ? null : project.getName(),
                 project == null ? null : project.getCode());
+        userNameResolver.fill(List.of(vo),
+                ExamSubjectAdminVO::getCreatedBy, ExamSubjectAdminVO::setCreatedByName,
+                ExamSubjectAdminVO::getUpdatedBy, ExamSubjectAdminVO::setUpdatedByName);
+        return vo;
     }
 
     // =====================================================================
