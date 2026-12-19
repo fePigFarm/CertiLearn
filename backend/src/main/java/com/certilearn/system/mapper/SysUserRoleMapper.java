@@ -45,12 +45,22 @@ public interface SysUserRoleMapper {
     /**
      * 建立用户与角色的关联。
      *
+     * <p><b>关于 {@code created_by}</b>：SQL 里引用了 {@code #{createdBy}}，
+     * 但调用方不传这个参数——由 {@code AuditParamInterceptor} 在执行前
+     * 自动注入到 ParamMap。所以签名不变，业务代码无感知。</p>
+     *
+     * <p>未登录场景（如初始化脚本）下拦截器取不到用户，Map 里没有这个 key，
+     * MyBatis 会把 {@code #{createdBy}} 解析为 {@code null}，字段留空。</p>
+     *
      * @param id     关联记录主键（雪花ID，由调用方生成）
      * @param userId 用户ID
      * @param roleId 角色ID
      * @return 插入的行数
      */
-    @Insert("INSERT INTO sys_user_role (id, user_id, role_id) VALUES (#{id}, #{userId}, #{roleId})")
+    @Insert("""
+            INSERT INTO sys_user_role (id, user_id, role_id, created_by)
+            VALUES (#{id}, #{userId}, #{roleId}, #{createdBy})
+            """)
     int insert(@Param("id") Long id, @Param("userId") Long userId, @Param("roleId") Long roleId);
 
     /**

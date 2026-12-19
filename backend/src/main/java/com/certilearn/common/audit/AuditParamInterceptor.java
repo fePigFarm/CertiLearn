@@ -85,24 +85,27 @@ public class AuditParamInterceptor implements Interceptor {
         }
 
         Long userId = CurrentUserHolder.getUserId();
-        if (userId == null) {
-            return invocation.proceed();
-        }
 
         // MyBatis 的 @Param 参数是 ParamMap（HashMap 子类），可以往里塞值。
         // 单个实体对象参数不是 Map，跳过（那种情况应该用 BaseMapper）
         if (parameter instanceof Map<?, ?> rawMap) {
             Map<String, Object> paramMap = (Map<String, Object>) rawMap;
 
-            // INSERT 时两个字段都填；UPDATE 时只填 updatedBy
+            // INSERT 时两个字段都填；UPDATE 时只填 updatedBy。
+            //
+            // 注意：即使 userId 为 null 也必须 put —— 手写 SQL 里写了 #{createdBy}
+            // 时，Map 里没有这个 key 会抛 BindingException。
+            // 放进 null 值则能正常执行，字段留空。
             if (isInsert) {
                 // 用 putIfAbsent：如果调用方显式传了值，不覆盖
                 paramMap.putIfAbsent(PARAM_CREATED_BY, userId);
             }
             paramMap.putIfAbsent(PARAM_UPDATED_BY, userId);
 
-            log.debug("手写 SQL 审计字段已注入 id={} type={} userId={}",
-                    ms.getId(), commandType, userId);
+            if (userId != null) {
+                log.debug("手写 SQL 审计字段已注入 id={} type={} userId={}",
+                        ms.getId(), commandType, userId);
+            }
         }
 
         return invocation.proceed();
