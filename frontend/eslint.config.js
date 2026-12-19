@@ -36,6 +36,14 @@ const elementTypes = [
   { type: 'style', pattern: 'src/styles' },
   { type: 'asset', pattern: 'src/assets' },
   { type: 'util', pattern: 'src/utils' },
+  /**
+   * 纯类型声明。
+   *
+   * <p>只含 {@code interface} / {@code type}，编译后完全消失，没有运行时依赖。
+   * 单独归类是因为 store 需要引用 api 的类型，而 store → api 被禁止。
+   * 把类型抽到本目录后，api 和 store 都能引用它，分层不被破坏。</p>
+   */
+  { type: 'type', pattern: 'src/types' },
   // UI 复用层
   { type: 'component', pattern: 'src/components' },
   { type: 'layout', pattern: 'src/layouts' },
@@ -90,7 +98,18 @@ const dependencyPolicies = [
     allow: {
       to: {
         element: {
-          types: ['router', 'store', 'view', 'layout', 'component', 'style', 'asset', 'util', 'api'],
+          types: [
+            'router',
+            'store',
+            'view',
+            'layout',
+            'component',
+            'style',
+            'asset',
+            'util',
+            'api',
+            'type',
+          ],
         },
       },
     },
@@ -99,7 +118,7 @@ const dependencyPolicies = [
   // ---- router：只允许引用页面与布局，不许直接引用业务 api/store ----
   {
     from: { element: { type: 'router' } },
-    allow: { to: { element: { types: ['view', 'layout'] } } },
+    allow: { to: { element: { types: ['view', 'layout', 'type'] } } },
   },
 
   // ---- view：页面可以组装组件、调接口、用 store ----
@@ -107,7 +126,9 @@ const dependencyPolicies = [
     from: { element: { type: 'view' } },
     allow: {
       to: {
-        element: { types: ['component', 'layout', 'store', 'api', 'util', 'style', 'asset'] },
+        element: {
+          types: ['component', 'layout', 'store', 'api', 'util', 'style', 'asset', 'type'],
+        },
       },
     },
   },
@@ -115,14 +136,18 @@ const dependencyPolicies = [
   // ---- component / layout：复用层不许依赖页面 ----
   {
     from: { element: { types: ['component', 'layout'] } },
-    allow: { to: { element: { types: ['store', 'api', 'util', 'style', 'asset'] } } },
+    allow: { to: { element: { types: ['store', 'api', 'util', 'style', 'asset', 'type'] } } },
   },
 
-  // ---- store / api：只能依赖 util ----
+  // ---- store / api：只能依赖 util 与纯类型 ----
+  // 允许 type 是因为它编译后消失，不产生运行时耦合
   {
     from: { element: { types: ['store', 'api'] } },
-    allow: { to: { element: { types: ['util'] } } },
+    allow: { to: { element: { types: ['util', 'type'] } } },
   },
+
+  // ---- type：纯声明，不依赖任何项目内代码 ----
+  // （不写 allow，即 default disallow）
 
   // ---- util：工具函数只能是纯函数，不依赖任何项目内代码 ----
   // （不写 allow，即 default disallow，只能用外部库）

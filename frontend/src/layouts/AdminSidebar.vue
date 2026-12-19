@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { TEACHING_HOME_PATH, TEACHING_MENU, findMenuItem } from '@/utils/menu'
+import { logout } from '@/api/auth'
+import { useAuthStore } from '@/stores/auth'
 
 /**
  * 教学运营后台侧边栏。
@@ -21,6 +23,7 @@ import { TEACHING_HOME_PATH, TEACHING_MENU, findMenuItem } from '@/utils/menu'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 
 /**
  * 当前应该高亮的菜单路径。
@@ -43,6 +46,33 @@ const activeMenu = computed(() => {
 function handleSelect(path: string) {
   if (path === route.path) return
   router.push(path)
+}
+
+/** 显示名：优先昵称，没有则用账号 */
+const displayName = computed(() => authStore.user?.nickname || authStore.user?.username || '未登录')
+
+const loggingOut = ref(false)
+
+/**
+ * 退出登录。
+ *
+ * <p>顺序很重要：先调后端删 Redis 会话（使 token 立即失效），再清本地状态。
+ * 如果先清本地，请求就发不出去了（拦截器读不到 token）。</p>
+ *
+ * <p><b>后端失败也要清本地</b>：网络异常时会话可能还在，但用户已明确表达退出意图，
+ * 不该让他卡在登录态。残留会话会在 TTL 到期后自动消失。</p>
+ */
+async function handleLogout() {
+  loggingOut.value = true
+  try {
+    await logout()
+  } catch {
+    // 忽略：后端可能已失效，本地状态必须清
+  } finally {
+    authStore.clear()
+    loggingOut.value = false
+    await router.replace('/login')
+  }
 }
 </script>
 
@@ -76,6 +106,19 @@ function handleSelect(path: string) {
         </el-menu-item-group>
       </el-menu>
     </el-scrollbar>
+
+    <!--
+      底部用户区：显示当前账号 + 退出按钮。
+      放在侧边栏底部而不是顶部，是因为它是低频操作，
+      占据顶部会挤压菜单的视觉优先级。
+    -->
+    <div class="user-panel">
+      <div class="user-info">
+        <div class="user-name">{{ displayName }}</div>
+        <div class="user-account">{{ authStore.user?.username }}</div>
+      </div>
+      <el-button text size="small" :loading="loggingOut" @click="handleLogout">退出</el-button>
+    </div>
   </aside>
 </template>
 
@@ -136,6 +179,42 @@ function handleSelect(path: string) {
   border-radius: 3px;
   background-color: var(--el-fill-color);
   color: var(--el-text-color-placeholder);
+  white-space: nowrap;
+}
+
+/*
+ * 底部用户区。
+ * 与菜单之间用上边框分隔，视觉上归为「页面框架」而不是「菜单项」。
+ */
+.user-panel {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.user-info {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 名字可能较长，超出用省略号，避免撑破侧栏宽度 */
+.user-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-account {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 </style>
