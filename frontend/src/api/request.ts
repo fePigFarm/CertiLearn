@@ -31,6 +31,9 @@ export const UNAUTHORIZED_CODE = 401
 /** localStorage 中存 token 的 key。与 `stores/auth.ts` 保持一致 */
 const TOKEN_KEY = 'certilearn_token'
 
+/** 权限缓存 key。401 时要一并清除，否则旧权限会残留 */
+const PERMISSIONS_KEY = 'certilearn_permissions'
+
 const service: AxiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
   timeout: 15000,
@@ -87,9 +90,10 @@ service.interceptors.response.use(
         return body.data as never
       }
 
-      // 令牌失效：清掉本地 token，整页跳到登录页
+      // 令牌失效：清掉本地 token 与权限缓存，整页跳到登录页
       if (body.code === UNAUTHORIZED_CODE) {
         localStorage.removeItem(TOKEN_KEY)
+        localStorage.removeItem(PERMISSIONS_KEY)
         // 避免在登录页本身反复跳转
         if (!window.location.pathname.startsWith('/login')) {
           window.location.href = '/login'

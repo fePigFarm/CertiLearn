@@ -6,7 +6,7 @@
  * <ul>
  *   <li>侧边栏渲染（本文件的主要消费者）</li>
  *   <li>面包屑：根据当前路由反查所在层级</li>
- *   <li>将来的权限过滤：按后台账号的权限码过滤菜单项</li>
+ *   <li>权限过滤：按后台账号的权限码过滤菜单项</li>
  * </ul>
  *
  * <p>如果写在模板里，这三处就要各自维护一份，必然不同步。</p>
@@ -19,7 +19,13 @@
  * <h3>为什么用 available 字段而不是删掉未实现的项</h3>
  * <p>让运营（以及三个月后的自己）看到「平台规划中有哪些模块、现在做到哪了」。
  * 未实现的项渲染为禁用态，不可点击，但可见。</p>
+ *
+ * <h3>为什么权限码引用常量而不直接写字面量</h3>
+ * <p>权限码是精确匹配，写错一个字符就静默失效。用 {@link PERMISSIONS} 里的常量
+ * 能在编译期发现拼写错误。</p>
  */
+
+import { PERMISSIONS } from '@/types/permission'
 
 /** 单个菜单项 */
 export interface MenuItem {
@@ -31,6 +37,15 @@ export interface MenuItem {
   path?: string
   /** 是否已实现。false 时渲染为禁用态 */
   available: boolean
+  /**
+   * 进入该页面所需的权限码。
+   *
+   * <p><b>为什么用 view 而不是 add/update</b>：菜单管的是「能不能进这个页面」，
+   * 不是「进去后能做什么」。能看列表就够了，具体操作的权限由按钮层控制。</p>
+   *
+   * <p>为空表示不需要权限（如工作台首页）。</p>
+   */
+  permission?: string
 }
 
 /** 菜单分组。同一 group 内的项归在同一个折叠面板下 */
@@ -55,30 +70,35 @@ export const TEACHING_MENU: MenuGroup[] = [
         desc: '维护职业资格考试项目、主推年度与展示状态',
         path: '/teaching/exam/projects',
         available: true,
+        permission: PERMISSIONS.PROJECT_VIEW,
       },
       {
         title: '考试年度',
         desc: '维护各项目每年的考试安排与报名状态',
         path: '/teaching/exam/years',
         available: true,
+        permission: PERMISSIONS.YEAR_VIEW,
       },
       {
         title: '考试科目',
         desc: '维护科目基础档案（名称、编码、展示状态）',
         path: '/teaching/exam/subjects',
         available: true,
+        permission: PERMISSIONS.SUBJECT_VIEW,
       },
       {
         title: '年度科目',
         desc: '把科目挂到年度，保存当年名称快照与分类',
         path: '/teaching/exam/year-subjects',
         available: true,
+        permission: PERMISSIONS.YEAR_SUBJECT_VIEW,
       },
       {
         title: '专业方向',
         desc: '维护专业科目下的方向（如建筑、市政、机电）',
         path: '/teaching/exam/specialties',
         available: true,
+        permission: PERMISSIONS.SPECIALTY_VIEW,
       },
     ],
   },
@@ -140,4 +160,32 @@ export function findMenuItem(path: string): { group: MenuGroup; item: MenuItem }
   }
 
   return best
+}
+
+/**
+ * 按权限码过滤菜单。
+ *
+ * <h3>为什么要过滤而不是全部渲染 + 禁用</h3>
+ * <p>「未实现」的项渲染为禁用态是有意义的——让用户看到规划。
+ * 但「无权限」的项必须<b>隐藏</b>：一个普通运营看到「系统管理」菜单却点不进去，
+ * 只会困惑「是不是系统坏了」。</p>
+ *
+ * <h3>分组也会被过滤</h3>
+ * <p>如果某个分组下所有项都无权限，整个分组应该消失。
+ * 否则会留下一个空的分组标题。</p>
+ *
+ * @param permissions 当前用户的权限码列表
+ * @returns 过滤后的菜单；可能为空数组
+ */
+export function filterMenuByPermissions(permissions: string[]): MenuGroup[] {
+  const permissionSet = new Set(permissions)
+
+  return TEACHING_MENU.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => {
+      // 没声明权限要求的项（如未实现的占位项）不过滤
+      if (!item.permission) return true
+      return permissionSet.has(item.permission)
+    }),
+  })).filter((group) => group.items.length > 0)
 }

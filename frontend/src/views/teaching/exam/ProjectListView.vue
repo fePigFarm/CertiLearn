@@ -6,6 +6,7 @@ import { deleteExamProject, fetchExamProjectPage } from '@/api/exam'
 import type { ExamProjectListQuery, ExamProjectVO } from '@/api/exam'
 import ExamProjectFormDialog from '@/components/exam/ExamProjectFormDialog.vue'
 import { PROJECT_STATUS_OPTIONS, projectStatusLabel, projectStatusTagType } from '@/utils/dict'
+import { PERMISSIONS } from '@/types/permission'
 import { dateToYear, isDisabledYear, yearToDate } from '@/utils/year'
 
 /**
@@ -197,7 +198,9 @@ onMounted(loadList)
       <template #header>
         <div class="card-header">
           <span class="card-title">考试项目</span>
-          <el-button type="primary" @click="handleCreate">新建项目</el-button>
+          <el-button v-permission="PERMISSIONS.PROJECT_ADD" type="primary" @click="handleCreate">
+            新建项目
+          </el-button>
         </div>
       </template>
 
@@ -276,14 +279,30 @@ onMounted(loadList)
         <el-table-column label="操作" width="200" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" @click="handleViewYears(row)">查看年度</el-button>
-            <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
-            <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+            <el-button
+              v-permission="PERMISSIONS.PROJECT_UPDATE"
+              link
+              type="primary"
+              @click="handleEdit(row)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-permission="PERMISSIONS.PROJECT_DELETE"
+              link
+              type="danger"
+              @click="handleDelete(row)"
+            >
+              删除
+            </el-button>
           </template>
         </el-table-column>
 
         <template #empty>
           <el-empty description="暂无考试项目">
-            <el-button type="primary" @click="handleCreate">新建第一个项目</el-button>
+            <el-button v-permission="PERMISSIONS.PROJECT_ADD" type="primary" @click="handleCreate">
+              新建第一个项目
+            </el-button>
           </el-empty>
         </template>
       </el-table>

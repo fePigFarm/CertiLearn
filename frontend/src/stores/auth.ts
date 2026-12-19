@@ -31,6 +31,28 @@ import type { LoginVO, MeVO } from '@/types/auth'
 
 const TOKEN_KEY = 'certilearn_token'
 
+/**
+ * 权限码缓存 key。
+ *
+ * <p>为什么要单独缓存到 localStorage：路由守卫在 Pinia 初始化前就可能执行，
+ * 从 localStorage 同步读取是唯一可靠的方式。不缓存的话刷新页面后守卫拿不到权限，
+ * 权限检查形同虚设。</p>
+ *
+ * <p><b>注意</b>：这是缓存的权限快照，不是权限的真相。真相在 Redis 会话里，
+ * 每次 {@code /auth/me} 都会刷新它。</p>
+ */
+const PERMISSIONS_KEY = 'certilearn_permissions'
+
+/** 把权限码写入 localStorage 缓存 */
+function cachePermissions(permissions: string[]) {
+  localStorage.setItem(PERMISSIONS_KEY, JSON.stringify(permissions))
+}
+
+/** 清除权限缓存 */
+function clearPermissions() {
+  localStorage.removeItem(PERMISSIONS_KEY)
+}
+
 export const useAuthStore = defineStore('auth', () => {
   // ---- 状态 ----
 
@@ -70,6 +92,8 @@ export const useAuthStore = defineStore('auth', () => {
       nickname: vo.nickname,
       permissions: vo.permissions,
     }
+    // 同步缓存，供路由守卫使用
+    cachePermissions(vo.permissions)
     initialized.value = true
   }
 
@@ -80,6 +104,8 @@ export const useAuthStore = defineStore('auth', () => {
    */
   function applyUser(vo: MeVO) {
     user.value = vo
+    // 同步缓存。管理员改权限后，用户刷新页面即拿到新权限
+    cachePermissions(vo.permissions)
     initialized.value = true
   }
 
@@ -92,6 +118,7 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = ''
     user.value = null
     localStorage.removeItem(TOKEN_KEY)
+    clearPermissions()
     initialized.value = true
   }
 

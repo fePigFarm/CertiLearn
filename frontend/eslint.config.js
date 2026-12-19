@@ -44,6 +44,13 @@ const elementTypes = [
    * 把类型抽到本目录后，api 和 store 都能引用它，分层不被破坏。</p>
    */
   { type: 'type', pattern: 'src/types' },
+  /**
+   * 自定义指令。
+   *
+   * <p>指令在运行时需要读取 store（如判断权限），因此依赖方向是
+   * {@code directive → store}。它被 view 使用，但不被任何底层依赖。</p>
+   */
+  { type: 'directive', pattern: 'src/directives' },
   // UI 复用层
   { type: 'component', pattern: 'src/components' },
   { type: 'layout', pattern: 'src/layouts' },
@@ -109,6 +116,7 @@ const dependencyPolicies = [
             'util',
             'api',
             'type',
+            'directive',
           ],
         },
       },
@@ -127,10 +135,26 @@ const dependencyPolicies = [
     allow: {
       to: {
         element: {
-          types: ['component', 'layout', 'store', 'api', 'util', 'style', 'asset', 'type'],
+          types: [
+            'component',
+            'layout',
+            'store',
+            'api',
+            'util',
+            'style',
+            'asset',
+            'type',
+            'directive',
+          ],
         },
       },
     },
+  },
+
+  // ---- directive：指令需要读 store 判断权限，可依赖 util 与纯类型 ----
+  {
+    from: { element: { type: 'directive' } },
+    allow: { to: { element: { types: ['store', 'util', 'type'] } } },
   },
 
   // ---- component / layout：复用层不许依赖页面 ----
@@ -144,6 +168,13 @@ const dependencyPolicies = [
   {
     from: { element: { types: ['store', 'api'] } },
     allow: { to: { element: { types: ['util', 'type'] } } },
+  },
+
+  // ---- util：工具函数不依赖业务代码，但可引用纯类型与常量 ----
+  // type 目录含纯 interface 与常量字面量，编译后无运行时依赖
+  {
+    from: { element: { type: 'util' } },
+    allow: { to: { element: { types: ['type'] } } },
   },
 
   // ---- type：纯声明，不依赖任何项目内代码 ----

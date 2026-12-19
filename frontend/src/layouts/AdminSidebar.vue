@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { TEACHING_HOME_PATH, TEACHING_MENU, findMenuItem } from '@/utils/menu'
+import { TEACHING_HOME_PATH, filterMenuByPermissions, findMenuItem } from '@/utils/menu'
 import { logout } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 
@@ -24,6 +24,24 @@ import { useAuthStore } from '@/stores/auth'
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+
+/**
+ * 按权限过滤后的菜单。
+ *
+ * <h3>为什么要过滤而不是禁用</h3>
+ * <p>「未实现」的项渲染为禁用态是有意义的——让用户看到规划。
+ * 但「无权限」的项必须隐藏：一个普通运营看到「系统管理」却点不进去，
+ * 只会以为系统坏了。</p>
+ *
+ * <h3>为什么用 computed</h3>
+ * <p>权限码来自 {@code authStore.user}，会在 {@code /auth/me} 返回后填充。
+ * 用 computed 让它随权限变化自动重算，无需手动触发。</p>
+ *
+ * <h3>为什么依赖 authStore.user 而不是 permissions 变量</h3>
+ * <p>{@code user} 是 ref，Vue 能追踪它的变化。如果解构出 permissions 数组，
+ * 会丢失响应性，菜单不会随权限更新而刷新。</p>
+ */
+const menuGroups = computed(() => filterMenuByPermissions(authStore.user?.permissions ?? []))
 
 /**
  * 当前应该高亮的菜单路径。
@@ -92,8 +110,8 @@ async function handleLogout() {
           <span>工作台</span>
         </el-menu-item>
 
-        <!-- 按业务域分组 -->
-        <el-menu-item-group v-for="group in TEACHING_MENU" :key="group.title" :title="group.title">
+        <!-- 按业务域分组。menuGroups 已按权限过滤，无权限的项不会出现 -->
+        <el-menu-item-group v-for="group in menuGroups" :key="group.title" :title="group.title">
           <el-menu-item
             v-for="item in group.items"
             :key="item.title"
