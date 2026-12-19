@@ -1,6 +1,8 @@
 package com.certilearn.system.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -66,9 +68,11 @@ public class SysUser implements Serializable {
     private LocalDateTime lastLoginAt;
 
     /** 创建人，指向 {@code sys_user.id} */
+    @TableField(fill = FieldFill.INSERT)
     private Long createdBy;
 
     /** 更新人，指向 {@code sys_user.id} */
+    @TableField(fill = FieldFill.INSERT_UPDATE)
     private Long updatedBy;
 
     /** 创建时间，由数据库默认值填充 */
