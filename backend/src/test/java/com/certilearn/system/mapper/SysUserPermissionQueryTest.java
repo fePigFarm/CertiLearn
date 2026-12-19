@@ -32,7 +32,7 @@ class SysUserPermissionQueryTest {
         List<String> codes = sysUserMapper.selectPermissionCodesByUserId(1L);
 
         assertNotNull(codes, "不应返回 null，无权限时应返回空列表");
-        assertEquals(20, codes.size(), "admin 应拥有 20 个权限码，实际：" + codes);
+        assertEquals(29, codes.size(), "admin 应拥有 29 个权限码，实际：" + codes);
 
         // 抽查几个关键权限码，确认内容正确而不只是数量对
         assertTrue(codes.contains("exam:project:add"), "缺少新增考试项目权限");

@@ -1,6 +1,8 @@
 package com.certilearn.exam.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -82,9 +84,11 @@ public class ExamSpecialty implements Serializable {
     private String status;
 
     /** 创建人，指向 {@code sys_user.id}。接入登录后由 MetaObjectHandler 填充 */
+    @TableField(fill = FieldFill.INSERT)
     private Long createdBy;
 
     /** 更新人，指向 {@code sys_user.id} */
+    @TableField(fill = FieldFill.INSERT_UPDATE)
     private Long updatedBy;
 
     /** 创建时间，由数据库默认值填充 */

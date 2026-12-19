@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>穿过真实的路由、参数绑定、校验、Service、MySQL 和 Redis。</p>
  *
  * <p>依赖种子数据：{@code seed_admin_user.sql}（admin / Admin@123456）
- * 和 {@code seed_rbac.sql}（20 个权限码）。</p>
+ * 和 {@code seed_system_permissions.sql}（共 29 个权限码）。</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -79,8 +79,8 @@ class AuthControllerTest {
         String token = data.get("token").asText();
         assertEquals(3, token.split("\\.").length, "token 应为三段式：" + token);
 
-        // 应返回 20 个权限码
-        assertEquals(20, data.get("permissions").size());
+        // 应返回 29 个权限码（20 考试 + 9 系统）
+        assertEquals(29, data.get("permissions").size());
 
         // 不应返回密码哈希等内部字段
         assertFalse(response.contains("passwordHash"), "响应体不应包含 passwordHash");
@@ -89,7 +89,7 @@ class AuthControllerTest {
         // Redis 会话应已写入，且 jti 与 token 里的一致
         Optional<LoginSession> session = sessionStore.find(ADMIN_ID);
         assertTrue(session.isPresent(), "登录后 Redis 应有会话 auth:session:1");
-        assertEquals(20, session.get().permissions().size(), "会话里应存 20 个权限码");
+        assertEquals(29, session.get().permissions().size(), "会话里应存 29 个权限码");
     }
 
     @Test

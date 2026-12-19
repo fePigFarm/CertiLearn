@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.BlockAttackInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import com.certilearn.common.audit.AuditParamInterceptor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -59,5 +60,27 @@ public class MybatisPlusConfig {
         interceptor.addInnerInterceptor(new BlockAttackInnerInterceptor());
 
         return interceptor;
+    }
+
+    /**
+     * 手写 SQL 的审计字段填充拦截器。
+     *
+     * <p><b>为什么单独注册而不是加进 {@link #mybatisPlusInterceptor()}</b>：
+     * 那个是 MyBatis-Plus 自己的拦截器链，只能加 {@code InnerInterceptor}。
+     * 本拦截器实现的是原生 MyBatis 的 {@code Interceptor} 接口，
+     * 直接注册为 Spring Bean 即可被 MyBatis 的 {@code SqlSessionFactory} 自动装配。</p>
+     *
+     * <p><b>它解决的问题</b>：{@code BaseMapper} 的 insert/update 由
+     * {@link com.certilearn.common.audit.AuditMetaObjectHandler} 填充审计字段，
+     * 但手写 SQL 绕过 MyBatis-Plus，需要这个拦截器单独处理。</p>
+     *
+     * <p>手写 SQL 只要在语句里引用 {@code #{createdBy}} / {@code #{updatedBy}}，
+     * 调用方代码不用改。</p>
+     *
+     * @return 审计参数拦截器
+     */
+    @Bean
+    public AuditParamInterceptor auditParamInterceptor() {
+        return new AuditParamInterceptor();
     }
 }

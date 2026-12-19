@@ -2,172 +2,190 @@ package com.certilearn.system.controller;
 
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.Result;
+import com.certilearn.security.JwtAuthentication;
+import com.certilearn.system.dto.SysUserQuery;
+import com.certilearn.system.dto.SysUserSaveDTO;
+import com.certilearn.system.service.SysUserService;
 import com.certilearn.system.vo.SysUserAdminVO;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
  * 后台用户管理接口。
  *
- * <h3>当前状态：仅路由骨架 + 假数据</h3>
- * <p>本类的目的是<b>先锁定接口契约</b>，让前端可以独立开发界面。
- * 所有方法返回的是硬编码的假数据，<b>没有任何真实的数据库操作</b>。</p>
- *
- * <p>后续实现时只需：</p>
+ * <h3>三个特殊规则</h3>
  * <ol>
- *   <li>补 {@code SysUserQuery} / {@code SysUserSaveDTO}</li>
- *   <li>补 {@code SysUserService} 及其实现</li>
- *   <li>把方法体里的 {@code mockXxx()} 换成 {@code service.xxx()}</li>
+ *   <li><b>密码可选</b>：新增必填，修改可空（空 = 不改密码）</li>
+ *   <li><b>不能删除自己</b>：删掉会立刻失去权限</li>
+ *   <li><b>改角色/禁用会清会话</b>：用户下次请求会被踢下线重新登录</li>
  * </ol>
- * <p><b>接口签名不变</b>，前端不需要任何改动。</p>
  *
- * <h3>为什么假数据也要返回真实的 VO 类型</h3>
- * <p>前端按 VO 结构写代码（字段名、类型、是否可空）。如果这里返回 {@code null} 或
- * 随便一个 Map，前端无法验证自己的实现是否正确，等后端补完才发现字段名对不上。</p>
+ * <h3>为什么不返回密码哈希</h3>
+ * <p>即使是管理端，也没有任何场景需要看到 {@code passwordHash}。
+ * 返回它只会增加泄露风险（比如被日志采集、被前端缓存）。</p>
  */
 @Tag(name = "系统管理-用户", description = "后台用户的增删改查与角色分配")
 @RestController
 @RequestMapping("/system/users")
 public class SysUserAdminController {
 
+    private final SysUserService userService;
+
+    public SysUserAdminController(SysUserService userService) {
+        this.userService = userService;
+    }
+
     /**
      * 分页查询用户列表。
      *
-     * <p>TODO 待实现：注入 {@code SysUserService}，调用 {@code page(query)}。</p>
+     * <p>每条记录附带 {@code roleIds}（用于编辑回显）和 {@code roleNames}（用于展示）。</p>
      *
-     * @param pageNum  页码
-     * @param pageSize 每页条数
-     * @param keyword  关键字，匹配账号或昵称
-     * @param status   状态筛选
-     * @return 分页结果
+     * @param query 查询条件，分页参数有默认值
+     * @return 分页结果，不含密码哈希
      */
-    @Operation(summary = "分页查询用户", description = "当前返回假数据")
+    @Operation(
+            summary = "分页查询用户",
+            description = "支持按关键字（账号或昵称）、状态筛选；按 ID 升序")
+    @PreAuthorize("hasAuthority('system:user:view')")
     @GetMapping
     public Result<PageResult<SysUserAdminVO>> page(
-            @RequestParam(defaultValue = "1") Long pageNum,
-            @RequestParam(defaultValue = "10") Long pageSize,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String status) {
-        // TODO 后端待实现
-        return Result.ok(PageResult.of(mockUsers(), 2, pageNum, pageSize));
+            @Parameter(description = "查询条件，分页参数有默认值")
+            @Valid SysUserQuery query) {
+        return Result.ok(userService.page(query));
     }
 
     /**
      * 查询用户详情。
      *
-     * <p>TODO 待实现：注入 {@code SysUserService}，调用 {@code detail(id)}。</p>
-     *
      * @param id 用户ID
-     * @return 用户详情
+     * @return 用户详情，含已分配角色
      */
-    @Operation(summary = "查询用户详情", description = "当前返回假数据")
+    @Operation(summary = "查询用户详情")
+    @PreAuthorize("hasAuthority('system:user:view')")
     @GetMapping("/{id}")
-    public Result<SysUserAdminVO> detail(@PathVariable Long id) {
-        // TODO 后端待实现
-        SysUserAdminVO vo = mockUsers().get(0);
-        vo.setId(id);
-        return Result.ok(vo);
+    public Result<SysUserAdminVO> detail(
+            @Parameter(description = "用户ID", required = true)
+            @PathVariable Long id) {
+        return Result.ok(userService.detail(id));
     }
 
     /**
      * 新建用户。
      *
-     * <p>TODO 待实现：接收 {@code SysUserSaveDTO}，调用 {@code service.create(dto)}。
-     * 注意新增时密码必填，需 {@code passwordEncoder.encode()} 后入库。</p>
+     * <p><b>密码必填</b>——后端会 {@code encode} 后入库。</p>
      *
-     * @return 新建用户的ID
+     * <p>返回字符串 ID 而不是数字：雪花ID 是 19 位 Long，
+     * 超出 JavaScript 安全整数范围，前端解析会精度丢失。</p>
+     *
+     * @param dto 用户信息
+     * @return 新建用户的ID（字符串形式）
      */
-    @Operation(summary = "新建用户", description = "当前返回假ID")
+    @Operation(summary = "新建用户", description = "密码必填；返回字符串ID")
+    @PreAuthorize("hasAuthority('system:user:add')")
     @PostMapping
-    public Result<Long> create() {
-        // TODO 后端待实现：参数应改为 @RequestBody @Valid SysUserSaveDTO dto
-        return Result.ok(1L);
+    public Result<String> create(
+            @Parameter(description = "用户信息", required = true)
+            @RequestBody @Valid SysUserSaveDTO dto) {
+        return Result.ok(String.valueOf(userService.create(dto)));
     }
 
     /**
      * 修改用户。
      *
-     * <p>TODO 待实现：以路径 id 为准，调用 {@code service.update(id, dto)}。
-     * 密码为空表示不修改。</p>
+     * <p>行为约定：</p>
+     * <ul>
+     *   <li>{@code username} 被忽略——账号不可变</li>
+     *   <li>{@code password} 为空表示不修改密码</li>
+     *   <li>{@code roleIds} 为 {@code null} 时不动角色</li>
+     *   <li><b>角色变化或状态改为 DISABLED 时，清理该用户的会话</b></li>
+     * </ul>
+     *
+     * @param id  用户ID
+     * @param dto 用户信息
      */
-    @Operation(summary = "修改用户", description = "当前为空实现")
+    @Operation(
+            summary = "修改用户",
+            description = "账号不可改；密码留空表示不改；角色变化或禁用会清会话")
+    @PreAuthorize("hasAuthority('system:user:update')")
     @PutMapping("/{id}")
-    public Result<Void> update(@PathVariable Long id) {
-        // TODO 后端待实现：参数应改为 @RequestBody @Valid SysUserSaveDTO dto
+    public Result<Void> update(
+            @Parameter(description = "用户ID", required = true)
+            @PathVariable Long id,
+            @Parameter(description = "用户信息", required = true)
+            @RequestBody @Valid SysUserSaveDTO dto) {
+        userService.update(id, dto);
         return Result.ok();
     }
 
     /**
      * 删除用户（逻辑删除）。
      *
-     * <p>TODO 待实现：调用 {@code service.delete(id)}。
-     * 注意删除后应同时清理该用户的 Redis 会话。</p>
+     * <p><b>不能删除当前登录的账号</b>——删掉会立刻失去权限，
+     * 而系统里可能没有其他人能恢复。</p>
+     *
+     * <p>当前操作人从 {@code SecurityContext} 取，不需要前端传。</p>
+     *
+     * @param id             用户ID
+     * @param authentication 当前认证对象，由 Spring 注入
      */
-    @Operation(summary = "删除用户", description = "当前为空实现")
+    @Operation(summary = "删除用户", description = "逻辑删除；不能删除自己")
+    @PreAuthorize("hasAuthority('system:user:delete')")
     @DeleteMapping("/{id}")
-    public Result<Void> delete(@PathVariable Long id) {
-        // TODO 后端待实现
+    public Result<Void> delete(
+            @Parameter(description = "用户ID", required = true)
+            @PathVariable Long id,
+            Authentication authentication) {
+        JwtAuthentication jwtAuth = (JwtAuthentication) authentication;
+        userService.delete(id, jwtAuth.getUserId());
         return Result.ok();
     }
 
     /**
-     * 给用户分配角色。
+     * 给用户分配角色（覆盖式）。
      *
-     * <p>TODO 待实现：覆盖式更新 {@code sys_user_role}，并清理该用户会话
-     * （权限变了，旧会话里的权限码已失效）。</p>
+     * <p>与 {@code PUT /{id}} 的区别：本接口只动角色，不动用户本身的字段。</p>
      *
-     * @param id      用户ID
-     * @param roleIds 角色ID列表
+     * <p><b>会清理该用户的 Redis 会话</b>——角色变了，权限也变了。</p>
+     *
+     * <p>请求体形如 {@code {"roleIds": [1, 2]}}，空数组表示清空角色。</p>
+     *
+     * @param id   用户ID
+     * @param body 含 {@code roleIds} 的请求体
      */
-    @Operation(summary = "分配角色", description = "当前为空实现")
+    @Operation(summary = "分配角色", description = "覆盖式更新；会清理该用户的会话")
+    @PreAuthorize("hasAuthority('system:user:update')")
     @PutMapping("/{id}/roles")
-    public Result<Void> assignRoles(@PathVariable Long id,
-                                    @RequestParam List<Long> roleIds) {
-        // TODO 后端待实现：参数应改为 @RequestBody
+    public Result<Void> assignRoles(
+            @Parameter(description = "用户ID", required = true)
+            @PathVariable Long id,
+            @Parameter(description = "角色ID列表", required = true)
+            @RequestBody RoleIdsBody body) {
+        userService.assignRoles(id, body.roleIds());
         return Result.ok();
     }
 
     /**
-     * 构造假数据。
+     * 分配角色的请求体。
      *
-     * <p>字段值与真实数据保持一致的类型和格式，便于前端验证展示逻辑。</p>
+     * <p>用 record 而不是 {@code @RequestParam List<Long>}：
+     * 角色 ID 可能多个，放在 URL 里不优雅，且前端传数组更自然。</p>
+     *
+     * @param roleIds 角色ID列表；空数组表示清空
      */
-    private List<SysUserAdminVO> mockUsers() {
-        SysUserAdminVO admin = new SysUserAdminVO();
-        admin.setId(1L);
-        admin.setUsername("admin");
-        admin.setNickname("超级管理员");
-        admin.setPhone("13800000001");
-        admin.setEmail("admin@certilearn.com");
-        admin.setStatus("ENABLED");
-        admin.setLastLoginAt(LocalDateTime.now().minusHours(2));
-        admin.setCreatedAt(LocalDateTime.now().minusDays(30));
-        admin.setRoleIds(List.of(1L));
-        admin.setRoleNames(List.of("超级管理员"));
-
-        SysUserAdminVO operator = new SysUserAdminVO();
-        operator.setId(2L);
-        operator.setUsername("operator");
-        operator.setNickname("运营专员");
-        operator.setPhone("13800000002");
-        operator.setEmail("operator@certilearn.com");
-        operator.setStatus("ENABLED");
-        operator.setLastLoginAt(LocalDateTime.now().minusDays(1));
-        operator.setCreatedAt(LocalDateTime.now().minusDays(15));
-        operator.setRoleIds(List.of(2L));
-        operator.setRoleNames(List.of("运营"));
-
-        return List.of(admin, operator);
+    public record RoleIdsBody(List<Long> roleIds) {
     }
 }

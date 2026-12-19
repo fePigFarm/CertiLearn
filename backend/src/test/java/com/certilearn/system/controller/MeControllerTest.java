@@ -67,7 +67,7 @@ class MeControllerTest {
                 .andExpect(jsonPath("$.data.username").value("admin"))
                 .andExpect(jsonPath("$.data.nickname").value("超级管理员"))
                 .andExpect(jsonPath("$.data.permissions").isArray())
-                .andExpect(jsonPath("$.data.permissions.length()").value(20));
+                .andExpect(jsonPath("$.data.permissions.length()").value(29));
     }
 
     @Test
@@ -133,9 +133,9 @@ class MeControllerTest {
     void 权限码应来自Redis() throws Exception {
         String token = login();
 
-        // 登录时有 20 个权限
+        // 登录时有 29 个权限
         mockMvc.perform(get(ME_URL).header("Authorization", "Bearer " + token))
-                .andExpect(jsonPath("$.data.permissions.length()").value(20));
+                .andExpect(jsonPath("$.data.permissions.length()").value(29));
 
         // 直接改 Redis 会话，只留 1 个权限
         sessionStore.save(ADMIN_ID, new com.certilearn.security.LoginSession(
