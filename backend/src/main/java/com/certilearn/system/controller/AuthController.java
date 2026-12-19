@@ -112,4 +112,28 @@ public class AuthController {
 
         return Result.ok(authService.me(jwtAuth.getUserId(), permissions));
     }
+
+    /**
+     * 登出。
+     *
+     * <p><b>只做一件事：删除 Redis 中的会话。</b>JWT 本身不做处理——
+     * 它是客户端持有的字符串，服务端无法收回。但会话删除后，
+     * 过滤器查不到记录，下一个请求就会返回 401。</p>
+     *
+     * <p><b>前端仍需自己删掉 localStorage 里的 token</b>：服务端删的是「凭证的有效性」，
+     * 前端删的是「本地副本」。两者都要做，缺一不可。</p>
+     *
+     * <p><b>为什么需要认证</b>：{@code userId} 从 {@code SecurityContext} 取。
+     * 未登录的人调用会得到 401——登出本来就是「已登录用户的操作」。</p>
+     *
+     * @param authentication 当前认证对象，由 Spring 注入
+     * @return 成功响应，无数据
+     */
+    @Operation(summary = "登出", description = "删除服务端会话，token 立即失效")
+    @PostMapping("/logout")
+    public Result<Void> logout(Authentication authentication) {
+        JwtAuthentication jwtAuth = (JwtAuthentication) authentication;
+        authService.logout(jwtAuth.getUserId());
+        return Result.ok();
+    }
 }

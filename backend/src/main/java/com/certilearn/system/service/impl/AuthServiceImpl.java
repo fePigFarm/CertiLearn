@@ -191,4 +191,16 @@ public class AuthServiceImpl implements AuthService {
 
         return vo;
     }
+
+    @Override
+    public void logout(Long userId) {
+        // 只删 Redis 会话。JWT 本身不处理——它无法被服务端收回，
+        // 但会话没了之后，过滤器查不到记录，token 就失去了作用。
+        //
+        // delete 对不存在的 key 是幂等的（Redis DEL 返回 0，不报错），
+        // 所以重复登出、或会话已过期后再登出，都不会抛异常。
+        sessionStore.delete(userId);
+
+        log.info("登出 userId={}", userId);
+    }
 }

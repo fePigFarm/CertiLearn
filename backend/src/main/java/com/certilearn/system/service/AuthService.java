@@ -60,4 +60,23 @@ public interface AuthService {
      * @return 用户信息；用户已被删除时昵称等字段可能为空
      */
     MeVO me(Long userId, List<String> permissions);
+
+    /**
+     * 登出。
+     *
+     * <p><b>只做一件事：删除 Redis 中的会话。</b></p>
+     *
+     * <p>为什么不能只让前端删掉本地 token：JWT 是客户端持有的字符串，
+     * 服务端无法收回。如果被截获，在过期前仍可用。删掉 Redis 会话后，
+     * 下一个请求的过滤器查不到会话，立即返回 401——这才是真正的失效。</p>
+     *
+     * <p>JWT 本身不做任何处理：它没有「吊销」机制，也不需要。
+     * 会话删了，token 就是一张废纸。</p>
+     *
+     * <p><b>本接口需要认证</b>：{@code userId} 从 {@code SecurityContext} 取。
+     * 未登录的人调用会得到 401——这符合语义，登出本来就是「已登录用户的操作」。</p>
+     *
+     * @param userId 当前用户ID
+     */
+    void logout(Long userId);
 }
