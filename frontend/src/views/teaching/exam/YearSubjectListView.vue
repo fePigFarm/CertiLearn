@@ -424,6 +424,12 @@ onMounted(loadYears)
           <template #default="{ row }">{{ row.description || '-' }}</template>
         </el-table-column>
 
+        <el-table-column label="创建人" width="110" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.createdByName || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="更新人" width="110" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.updatedByName || '-' }}</template>
+        </el-table-column>
         <el-table-column label="更新时间" width="150">
           <template #default="{ row }">{{ formatTime(row.updatedAt) }}</template>
         </el-table-column>

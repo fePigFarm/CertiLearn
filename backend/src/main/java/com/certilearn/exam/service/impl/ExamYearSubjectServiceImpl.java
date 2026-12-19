@@ -3,6 +3,7 @@ package com.certilearn.exam.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -54,13 +56,16 @@ public class ExamYearSubjectServiceImpl implements ExamYearSubjectService {
     private final ExamYearSubjectMapper examYearSubjectMapper;
     private final ExamProjectYearMapper examProjectYearMapper;
     private final ExamSubjectMapper examSubjectMapper;
+    private final UserNameResolver userNameResolver;
 
     public ExamYearSubjectServiceImpl(ExamYearSubjectMapper examYearSubjectMapper,
                                      ExamProjectYearMapper examProjectYearMapper,
-                                     ExamSubjectMapper examSubjectMapper) {
+                                     ExamSubjectMapper examSubjectMapper,
+                                 UserNameResolver userNameResolver) {
         this.examYearSubjectMapper = examYearSubjectMapper;
         this.examProjectYearMapper = examProjectYearMapper;
         this.examSubjectMapper = examSubjectMapper;
+        this.userNameResolver = userNameResolver;
     }
 
     // =====================================================================
@@ -87,7 +92,11 @@ public class ExamYearSubjectServiceImpl implements ExamYearSubjectService {
         IPage<ExamYearSubjectWithDetail> page = examYearSubjectMapper.selectPageWithDetail(
                 new Page<>(criteria.getPageNum(), criteria.getPageSize()), criteria);
 
-        return PageResult.of(page, ExamYearSubjectAdminConverter::toVO);
+        PageResult<ExamYearSubjectAdminVO> result = PageResult.of(page, ExamYearSubjectAdminConverter::toVO);
+        userNameResolver.fill(result.getList(),
+                ExamYearSubjectAdminVO::getCreatedBy, ExamYearSubjectAdminVO::setCreatedByName,
+                ExamYearSubjectAdminVO::getUpdatedBy, ExamYearSubjectAdminVO::setUpdatedByName);
+        return result;
     }
 
     @Override
@@ -99,7 +108,11 @@ public class ExamYearSubjectServiceImpl implements ExamYearSubjectService {
         if (row == null) {
             throw new BizException(ResultCode.NOT_FOUND, "年度科目不存在");
         }
-        return ExamYearSubjectAdminConverter.toVO(row);
+        ExamYearSubjectAdminVO vo = ExamYearSubjectAdminConverter.toVO(row);
+        userNameResolver.fill(List.of(vo),
+                ExamYearSubjectAdminVO::getCreatedBy, ExamYearSubjectAdminVO::setCreatedByName,
+                ExamYearSubjectAdminVO::getUpdatedBy, ExamYearSubjectAdminVO::setUpdatedByName);
+        return vo;
     }
 
     // =====================================================================

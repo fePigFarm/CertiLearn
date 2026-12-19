@@ -3,6 +3,7 @@ package com.certilearn.system.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
@@ -66,17 +67,20 @@ public class SysUserServiceImpl implements SysUserService {
     private final SysUserRoleMapper userRoleMapper;
     private final PasswordEncoder passwordEncoder;
     private final SessionStore sessionStore;
+    private final UserNameResolver userNameResolver;
 
     public SysUserServiceImpl(SysUserMapper userMapper,
                               SysRoleMapper roleMapper,
                               SysUserRoleMapper userRoleMapper,
                               PasswordEncoder passwordEncoder,
-                              SessionStore sessionStore) {
+                              SessionStore sessionStore,
+                                 UserNameResolver userNameResolver) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
         this.passwordEncoder = passwordEncoder;
         this.sessionStore = sessionStore;
+        this.userNameResolver = userNameResolver;
     }
 
     // ========================================================================
@@ -325,7 +329,7 @@ public class SysUserServiceImpl implements SysUserService {
                 : roleMapper.selectBatchIds(allRoleIds).stream()
                         .collect(Collectors.toMap(SysRole::getId, SysRole::getName));
 
-        return users.stream().map(user -> {
+        List<SysUserAdminVO> vos = users.stream().map(user -> {
             SysUserAdminVO vo = toVO(user);
             List<Long> roleIds = roleIdMap.getOrDefault(user.getId(), List.of());
             vo.setRoleIds(roleIds);
@@ -336,6 +340,10 @@ public class SysUserServiceImpl implements SysUserService {
                     .toList());
             return vo;
         }).toList();
+        userNameResolver.fill(vos,
+                SysUserAdminVO::getCreatedBy, SysUserAdminVO::setCreatedByName,
+                SysUserAdminVO::getUpdatedBy, SysUserAdminVO::setUpdatedByName);
+        return vos;
     }
 
     /**

@@ -43,4 +43,18 @@ public class SysRoleAdminVO implements Serializable {
      * <p>用于删除前的提示：「该角色下有 3 个用户，删除后他们将失去对应权限」。</p>
      */
     private Long userCount;
+    /** 创建人ID，指向 {@code sys_user.id} */
+    @JsonLongToString
+    private Long createdBy;
+
+    /** 创建人显示名：昵称优先，为空时用账号；用户已删除时为 null */
+    private String createdByName;
+
+    /** 更新人ID，指向 {@code sys_user.id} */
+    @JsonLongToString
+    private Long updatedBy;
+
+    /** 更新人显示名：昵称优先，为空时用账号；用户已删除时为 null */
+    private String updatedByName;
+
 }

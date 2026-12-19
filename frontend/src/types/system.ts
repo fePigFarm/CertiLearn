@@ -25,6 +25,14 @@ export interface SysUserAdminVO {
   roleIds: string[]
   /** 已分配的角色名称，用于列表展示 */
   roleNames: string[]
+  /** 创建人ID */
+  createdBy: string | null
+  /** 创建人显示名：昵称优先，为空时用账号 */
+  createdByName: string | null
+  /** 更新人ID */
+  updatedBy: string | null
+  /** 更新人显示名：昵称优先，为空时用账号 */
+  updatedByName: string | null
 }
 
 /** 用户新增 / 修改请求 */
@@ -54,6 +62,14 @@ export interface SysRoleAdminVO {
   permissionIds: string[]
   /** 使用该角色的用户数，用于删除前提示 */
   userCount: number
+  /** 创建人ID */
+  createdBy: string | null
+  /** 创建人显示名：昵称优先，为空时用账号 */
+  createdByName: string | null
+  /** 更新人ID */
+  updatedBy: string | null
+  /** 更新人显示名：昵称优先，为空时用账号 */
+  updatedByName: string | null
 }
 
 /** 角色新增 / 修改请求 */
@@ -82,6 +98,14 @@ export interface SysPermissionAdminVO {
   status: string
   /** 被多少个角色使用 */
   roleCount: number
+  /** 创建人ID */
+  createdBy: string | null
+  /** 创建人显示名：昵称优先，为空时用账号 */
+  createdByName: string | null
+  /** 更新人ID */
+  updatedBy: string | null
+  /** 更新人显示名：昵称优先，为空时用账号 */
+  updatedByName: string | null
 }
 
 /** 分页查询的通用参数 */

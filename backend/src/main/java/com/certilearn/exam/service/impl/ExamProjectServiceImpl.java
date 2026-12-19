@@ -2,6 +2,7 @@ package com.certilearn.exam.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
@@ -16,6 +17,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+
+import java.util.List;
 
 /**
  * 考试项目业务服务实现。
@@ -34,6 +37,7 @@ public class ExamProjectServiceImpl implements ExamProjectService {
     private static final Logger log = LoggerFactory.getLogger(ExamProjectServiceImpl.class);
 
     private final ExamProjectMapper examProjectMapper;
+    private final UserNameResolver userNameResolver;
 
     /**
      * 构造器注入。
@@ -44,8 +48,10 @@ public class ExamProjectServiceImpl implements ExamProjectService {
      *
      * <p>Spring 4.3+ 起，单构造器可以省略 {@code @Autowired}。</p>
      */
-    public ExamProjectServiceImpl(ExamProjectMapper examProjectMapper) {
+    public ExamProjectServiceImpl(ExamProjectMapper examProjectMapper,
+                                  UserNameResolver userNameResolver) {
         this.examProjectMapper = examProjectMapper;
+        this.userNameResolver = userNameResolver;
     }
 
     // =====================================================================
@@ -92,7 +98,12 @@ public class ExamProjectServiceImpl implements ExamProjectService {
                 new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
 
         // PageResult.of 内部做 entity → VO 的批量映射，避免此处手写 stream
-        return PageResult.of(page, ExamProjectAdminConverter::toVO);
+        PageResult<ExamProjectAdminVO> result = PageResult.of(page, ExamProjectAdminConverter::toVO);
+        // 回填创建人/更新人姓名（一次查询，避免 N+1）
+        userNameResolver.fill(result.getList(),
+                ExamProjectAdminVO::getCreatedBy, ExamProjectAdminVO::setCreatedByName,
+                ExamProjectAdminVO::getUpdatedBy, ExamProjectAdminVO::setUpdatedByName);
+        return result;
     }
 
     /**
@@ -105,7 +116,11 @@ public class ExamProjectServiceImpl implements ExamProjectService {
     @Override
     public ExamProjectAdminVO detail(Long id) {
         ExamProject entity = requireExisting(id);
-        return ExamProjectAdminConverter.toVO(entity);
+        ExamProjectAdminVO vo = ExamProjectAdminConverter.toVO(entity);
+        userNameResolver.fill(List.of(vo),
+                ExamProjectAdminVO::getCreatedBy, ExamProjectAdminVO::setCreatedByName,
+                ExamProjectAdminVO::getUpdatedBy, ExamProjectAdminVO::setUpdatedByName);
+        return vo;
     }
 
     // =====================================================================

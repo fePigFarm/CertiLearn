@@ -2,6 +2,7 @@ package com.certilearn.system.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
@@ -47,11 +48,14 @@ public class SysPermissionServiceImpl implements SysPermissionService {
 
     private final SysPermissionMapper permissionMapper;
     private final SysRolePermissionMapper rolePermissionMapper;
+    private final UserNameResolver userNameResolver;
 
     public SysPermissionServiceImpl(SysPermissionMapper permissionMapper,
-                                    SysRolePermissionMapper rolePermissionMapper) {
+                                    SysRolePermissionMapper rolePermissionMapper,
+                                 UserNameResolver userNameResolver) {
         this.permissionMapper = permissionMapper;
         this.rolePermissionMapper = rolePermissionMapper;
+        this.userNameResolver = userNameResolver;
     }
 
     @Override
@@ -126,12 +130,16 @@ public class SysPermissionServiceImpl implements SysPermissionService {
                         SysRolePermissionMapper.PermissionUsage::getPermissionId,
                         SysRolePermissionMapper.PermissionUsage::getUsageCount));
 
-        return entities.stream().map(entity -> {
+        List<SysPermissionAdminVO> vos = entities.stream().map(entity -> {
             SysPermissionAdminVO vo = toVO(entity);
             // 未在 Map 中的权限表示没有任何角色使用，补 0
             vo.setRoleCount(usageMap.getOrDefault(entity.getId(), 0L));
             return vo;
         }).toList();
+        userNameResolver.fill(vos,
+                SysPermissionAdminVO::getCreatedBy, SysPermissionAdminVO::setCreatedByName,
+                SysPermissionAdminVO::getUpdatedBy, SysPermissionAdminVO::setUpdatedByName);
+        return vos;
     }
 
     /**
