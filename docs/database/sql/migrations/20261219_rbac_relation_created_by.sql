@@ -2,8 +2,13 @@
 -- MySQL 8；先 USE 目标库，再执行本文件。
 -- 可重复执行：先检查列是否存在再决定是否 ALTER。
 --
+-- 适用范围：
+--   ⚠️ 仅用于【已存在的旧库】升级。
+--   新建库直接执行 06_system.sql 即可，建表语句已包含 created_by 列，
+--   无需再跑本脚本。
+--
 -- 背景：
---   sys_user_role 和 sys_role_permission 只有 created_at（数据库默认值填充），
+--   sys_user_role 和 sys_role_permission 最初只有 created_at（数据库默认值填充），
 --   没有 created_by。导致「谁给这个用户分配的角色」「谁给这个角色授的权限」
 --   这类审计问题无法追溯。
 --
