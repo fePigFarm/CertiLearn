@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  日志配置（Logback）
+
+  文件名必须是 logback-spring.xml（带 -spring 后缀）：
+    带后缀 → Spring Boot 接管，可以用 <springProperty> 读 yml、用 <springProfile> 按环境切换
+    不带后缀 → Logback 自己加载，上面两个标签不生效，启动会报错
+
+  存在本文件后，Spring Boot 不再创建它自己的默认 appender，
+  控制台和文件的输出完全由这里定义。
+
+  注意：logging.level.* 仍然写在 application.yml 里，由 Spring Boot 应用到本配置上，
+  不在这里重复声明，避免两处配置打架。
+-->
+<configuration scan="false">
+
+    <!--
+      从 Spring 配置里读取变量。
+      source 对应 application.yml 中的配置项，defaultValue 是没配时的兜底值。
+
+      LOG_DIR 用 logging.file.path（目录），不用 logging.file.name（文件）：
+      本文件要写两个文件（全部 + 仅 ERROR），只需要一个目录，文件名在这里拼。
+    -->
+    <springProperty scope="context" name="APP_NAME" source="spring.application.name"
+                    defaultValue="certilearn-server"/>
+    <springProperty scope="context" name="LOG_DIR" source="logging.file.path"
+                    defaultValue="./logs"/>
+
+    <!--
+      统一格式。各字段含义：
+        %d{...}        时间，精确到毫秒，看耗时靠它
+        %-5level       级别，左对齐占 5 字符，让 INFO / ERROR 纵向对齐
+        [%X{traceId:-}]      从 MDC 取 traceId；没有该键时输出空串（:- 后面是默认值）
+        [userId=%X{userId:-}] 同上，未登录请求为空
+        [%thread]      线程名。排查线程池、异步问题时唯一能看出「跑在哪个线程」的字段
+        %logger{36}    类名缩写，最长 36 字符，超长从左边省略包名
+        %msg%n         日志正文 + 换行
+    -->
+    <property name="LOG_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-}] [userId=%X{userId:-}] [%thread] %logger{36} - %msg%n"/>
+
+    <!-- ==================== appender：决定「往哪写」 ==================== -->
+
+    <!-- 控制台。只在非 prod 环境挂载 -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!--
+      全量文件：INFO 及以上。
+      RollingFileAppender + SizeAndTimeBasedRollingPolicy = 按天 + 按大小双重滚动。
+      只用 TimeBased 时，某天日志暴涨会写出一个几十 GB 的单文件，磁盘直接打满。
+    -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_DIR}/${APP_NAME}.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <!-- %d 日期 + %i 当天第几个分片；.gz 表示归档时压缩，体积约为原来的 1/10 -->
+            <fileNamePattern>${LOG_DIR}/${APP_NAME}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <!-- 单个文件上限，超过就切下一个分片 -->
+            <maxFileSize>100MB</maxFileSize>
+            <!-- 保留天数 -->
+            <maxHistory>30</maxHistory>
+            <!-- 所有归档文件的总量上限，超出后从最旧的开始删。防止长期运行把磁盘占满 -->
+            <totalSizeCap>3GB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!--
+      仅 ERROR 的文件。
+      存在的意义不是「更整齐」，是故障时缩小搜索范围：
+      生产环境一天可能几十万行 INFO，ERROR 可能只有几行。
+    -->
+    <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_DIR}/${APP_NAME}-error.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_DIR}/${APP_NAME}-error.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>1GB</totalSizeCap>
+        </rollingPolicy>
+        <!--
+          ThresholdFilter 是「阈值过滤」：级别 >= ERROR 的才通过。
+          对比 LevelFilter：后者是精确匹配某个级别。
+          这里用 Threshold 是为了将来加 WARN 文件时能直接改成 WARN 而不用换标签。
+        -->
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>ERROR</level>
+        </filter>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- ==================== root：决定「默认挂哪些 appender」 ==================== -->
+
+    <!--
+      root 是所有 logger 的父节点。没有单独配置过的类，都继承这里的级别和 appender。
+
+      prod 不挂 CONSOLE：容器里日志靠文件采集，控制台输出是重复的一份，
+      且 docker logs 的缓冲区满了会阻塞应用线程。
+    -->
+    <root level="INFO">
+        <springProfile name="prod">
+            <appender-ref ref="FILE"/>
+            <appender-ref ref="ERROR_FILE"/>
+        </springProfile>
+        <springProfile name="!prod">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="FILE"/>
+            <appender-ref ref="ERROR_FILE"/>
+        </springProfile>
+    </root>
+
+</configuration>

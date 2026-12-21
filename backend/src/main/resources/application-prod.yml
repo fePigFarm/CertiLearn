@@ -75,6 +75,8 @@ logging:
     # 本项目包也用 info，排查问题时可通过日志级别动态调整，不要直接改成 debug 上线
     com.certilearn: info
   file:
-    # 日志输出到文件（同时仍会输出到控制台）。
-    # 容器部署时建议把该目录挂到卷上，或改为输出到 stdout 由日志采集器收集
-    name: ${LOG_FILE_PATH:/data/certilearn/logs/certilearn-server.log}
+    # 日志目录（不是文件名）。
+    # 用 path 而不是 name：logback-spring.xml 要写两个文件（全量 + 仅 ERROR），
+    # 只需要一个目录，具体文件名在日志配置里拼。
+    # 容器部署时必须把该目录挂到卷上，否则重启后日志丢失
+    path: ${LOG_FILE_PATH:/data/certilearn/logs}
