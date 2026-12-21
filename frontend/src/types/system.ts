@@ -115,6 +115,51 @@ export interface PageQuery {
 }
 
 /**
+ * 操作日志列表 / 详情。
+ *
+ * <p>来源：后端 {@code SysOperationLogVO}。ID 字段全部是 string——
+ * 后端用 {@code @JsonLongToString} 序列化雪花 ID。</p>
+ */
+export interface SysOperationLogVO {
+  /** 日志ID，字符串形式 */
+  id: string
+  /** 链路追踪ID，可用于到日志文件里 grep 完整执行过程 */
+  traceId: string | null
+  /** 操作人ID，登录等未认证操作为 null */
+  userId: string | null
+  /** 操作人账号快照，用户删除后仍保留 */
+  username: string | null
+  /** 所属模块，如 exam / system */
+  module: string
+  /** 操作描述，如「新增考试项目」 */
+  operation: string
+  /** CREATE / UPDATE / DELETE / GRANT / LOGIN / LOGOUT / EXPORT / OTHER */
+  operationType: string
+  /** 对象类型，如 exam_project */
+  targetType: string | null
+  /** 对象ID */
+  targetId: string | null
+  /** HTTP 方法 */
+  httpMethod: string | null
+  /** 请求路径 */
+  requestUri: string | null
+  /** SUCCESS / FAIL */
+  result: string
+  /** 失败原因，仅 FAIL 时有值 */
+  errorMsg: string | null
+  /** 客户端IP */
+  ip: string | null
+  /** 耗时，毫秒 */
+  costMs: number | null
+  /** 操作时间 */
+  createdAt: string | null
+  /** 请求参数（已脱敏）。只在详情接口返回，列表为 null */
+  requestParams: string | null
+  /** 浏览器 UA。只在详情接口返回，列表为 null */
+  userAgent: string | null
+}
+
+/**
  * 分页结果，对应后端 {@code PageResult}。
  *
  * <p>放在 types 而不是某个 api 文件里：多个 api 模块都要用它，

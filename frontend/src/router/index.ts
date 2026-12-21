@@ -170,6 +170,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/system/PermissionListView.vue'),
         meta: { title: '权限列表', permission: PERMISSIONS.SYS_PERMISSION_VIEW },
       },
+      {
+        path: 'operation-logs',
+        name: 'system-operation-logs',
+        component: () => import('@/views/system/OperationLogListView.vue'),
+        meta: { title: '操作日志', permission: PERMISSIONS.SYS_OPERATION_LOG_VIEW },
+      },
     ],
   },
 

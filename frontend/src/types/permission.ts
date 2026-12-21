@@ -69,6 +69,9 @@ export const PERMISSIONS = {
 
   // ---- 系统管理：权限（只读，权限码随代码发布变更）----
   SYS_PERMISSION_VIEW: 'system:permission:view',
+
+  // ---- 系统管理：操作日志（只读，审计数据不可改不可删）----
+  SYS_OPERATION_LOG_VIEW: 'system:operation-log:view',
 } as const
 
 /** 所有权限码的联合类型 */

@@ -143,6 +143,13 @@ export const TEACHING_MENU: MenuGroup[] = [
         available: true,
         permission: PERMISSIONS.SYS_PERMISSION_VIEW,
       },
+      {
+        title: '操作日志',
+        desc: '审计谁在何时对什么做了什么，可按 traceId 追溯到运行日志',
+        path: '/system/operation-logs',
+        available: true,
+        permission: PERMISSIONS.SYS_OPERATION_LOG_VIEW,
+      },
     ],
   },
 ]

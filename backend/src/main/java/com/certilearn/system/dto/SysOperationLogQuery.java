@@ -3,6 +3,7 @@ package com.certilearn.system.dto;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.Data;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -81,9 +82,17 @@ public class SysOperationLogQuery implements Serializable {
      */
     private String traceId;
 
-    /** 开始时间（含），为空表示不限 */
+    /**
+     * 开始时间（含），为空表示不限。
+     *
+     * <p>{@code @DateTimeFormat} 是必须的：query string 里的时间是字符串，
+     * Spring 默认只认 ISO 格式（{@code 2026-12-21T21:17:15}）。
+     * 不加注解时前端传 {@code 2026-12-21 21:17:15} 会直接 400。</p>
+     */
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime startTime;
 
-    /** 结束时间（含），为空表示不限 */
+    /** 结束时间（含），为空表示不限。格式说明同 {@link #startTime} */
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime endTime;
 }
