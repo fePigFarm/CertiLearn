@@ -3,6 +3,7 @@ package com.certilearn.system.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.certilearn.common.config.JwtProperties;
 import com.certilearn.common.exception.BizException;
+import com.certilearn.common.logging.OperationLog;
 import com.certilearn.common.result.ResultCode;
 import com.certilearn.security.CaptchaService;
 import com.certilearn.security.JwtUtil;
@@ -69,6 +70,8 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @OperationLog(module = "system", operation = "账号登录",
+            type = OperationLog.OperationType.LOGIN)
     public LoginVO login(LoginDTO dto) {
         // ① 按用户名查用户。selectOne 查不到返回 null，不抛异常
         SysUser user = sysUserMapper.selectOne(

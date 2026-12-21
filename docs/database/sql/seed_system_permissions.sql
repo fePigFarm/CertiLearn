@@ -50,7 +50,10 @@ INSERT IGNORE INTO `sys_permission` (`id`, `parent_id`, `name`, `code`, `type`, 
 (28, NULL, '删除角色', 'system:role:delete', 'API', '/system/roles', 73, 'ENABLED', 0),
 
 -- ---- 权限查看（只读）----
-(29, NULL, '查看权限', 'system:permission:view', 'API', '/system/permissions', 80, 'ENABLED', 0);
+(29, NULL, '查看权限', 'system:permission:view', 'API', '/system/permissions', 80, 'ENABLED', 0),
+
+-- ---- 操作日志（只读）----
+(30, NULL, '查看操作日志', 'system:operation-log:view', 'API', '/system/operation-logs', 90, 'ENABLED', 0);
 
 
 -- ============================================================================
@@ -62,13 +65,14 @@ INSERT IGNORE INTO `sys_permission` (`id`, `parent_id`, `name`, `code`, `type`, 
 INSERT IGNORE INTO `sys_role_permission` (`id`, `role_id`, `permission_id`) VALUES
 (21, 1, 21), (22, 1, 22), (23, 1, 23),
 (24, 1, 24), (25, 1, 25), (26, 1, 26),
-(27, 1, 27), (28, 1, 28), (29, 1, 29);
+(27, 1, 27), (28, 1, 28), (29, 1, 29),
+(30, 1, 30);
 
 
 -- ============================================================================
 -- 三、校验
 -- ----------------------------------------------------------------------------
--- 期望结果：admin 拥有 29 个权限码（原 20 个 + 新增 9 个）
+-- 期望结果：admin 拥有 30 个权限码（原 20 个 + 新增 9 个 + 操作日志 1 个）
 -- ============================================================================
 SELECT u.username, COUNT(p.code) AS permission_count
 FROM `sys_user` u

@@ -45,6 +45,24 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!--
+            AOP：让 @Aspect 切面生效。
+
+            为什么需要单独引入：
+              spring-aop 已经在依赖树里（Security 传递进来的），它提供代理机制；
+              但 @Aspect / @Around / 切点表达式这些注解来自 AspectJ，
+              由 aspectjweaver 提供，Web 依赖里没有。
+
+            漏引的后果：代码能编译，@Aspect 类也会被创建，但切面永远不生效，
+            而且启动、运行都不报错。属于「看起来写了，实际什么都没发生」的一类问题。
+
+            spring-boot-starter-aop 一次带上 spring-aop + aspectjweaver，版本由父 POM 管理。
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
+
         <!-- 安全：认证（你是谁）+ 授权（你能做什么） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
