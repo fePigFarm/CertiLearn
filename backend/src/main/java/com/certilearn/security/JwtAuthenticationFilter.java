@@ -1,5 +1,6 @@
 package com.certilearn.security;
 
+import com.certilearn.common.logging.TraceIdFilter;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -8,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -72,6 +74,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 JwtAuthentication authentication = new JwtAuthentication(
                         userId, jti, session.get().permissions());
                 SecurityContextHolder.getContext().setAuthentication(authentication);
+
+                // ④ 把 userId 写进 MDC，让本次请求后续每一行日志都带上「谁触发的」。
+                //    只能写在这里：TraceIdFilter 执行时还没验 token，不知道是谁。
+                //    清理由 TraceIdFilter 的 finally 统一负责，这里只管写
+                MDC.put(TraceIdFilter.USER_ID, String.valueOf(userId));
             } else {
                 // 会话不存在（已登出/被禁用）或 jti 不匹配（被顶下线）
                 log.debug("会话无效 userId={} 会话存在={}", userId, session.isPresent());

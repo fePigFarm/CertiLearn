@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
+import com.certilearn.common.logging.OperationLog;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
 import com.certilearn.exam.converter.admin.ExamProjectAdminConverter;
@@ -132,8 +133,13 @@ public class ExamProjectServiceImpl implements ExamProjectService {
      *
      * <p>流程：唯一性预检 → DTO 转 entity → 插入。{@code id} 由
      * {@code IdType.ASSIGN_ID} 在插入时生成并回填到 entity 上。</p>
+     *
+     * <p>{@code @OperationLog} 贴在这里的原因见 {@link OperationLog}：
+     * Service 是业务边界，正常返回即成功、抛异常即失败，结果判断最准确。</p>
      */
     @Override
+    @OperationLog(module = "exam", operation = "新增考试项目",
+            type = OperationLog.OperationType.CREATE, targetType = "exam_project")
     public Long create(ExamProjectSaveDTO dto) {
         checkCodeUnique(dto.getCode(), null);
 
