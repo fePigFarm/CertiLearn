@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
+import com.certilearn.common.logging.OperationLog;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
 import com.certilearn.security.SessionStore;
@@ -130,6 +131,8 @@ public class SysUserServiceImpl implements SysUserService {
     // ========================================================================
 
     @Override
+    @OperationLog(module = "system", operation = "新增用户",
+            type = OperationLog.OperationType.CREATE, targetType = "sys_user")
     @Transactional(rollbackFor = Exception.class)
     public Long create(SysUserSaveDTO dto) {
         // ① 新增时密码必填
@@ -169,6 +172,8 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    @OperationLog(module = "system", operation = "修改用户",
+            type = OperationLog.OperationType.UPDATE, targetType = "sys_user")
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, SysUserSaveDTO dto) {
         SysUser existing = userMapper.selectById(id);
@@ -215,6 +220,8 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    @OperationLog(module = "system", operation = "删除用户",
+            type = OperationLog.OperationType.DELETE, targetType = "sys_user")
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id, Long currentUserId) {
         // 不能删除自己：删掉会立刻失去权限，而系统里可能没有其他人能恢复
@@ -240,6 +247,8 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    @OperationLog(module = "system", operation = "给用户分配角色",
+            type = OperationLog.OperationType.GRANT, targetType = "sys_user")
     @Transactional(rollbackFor = Exception.class)
     public void assignRoles(Long id, List<Long> roleIds) {
         SysUser user = userMapper.selectById(id);

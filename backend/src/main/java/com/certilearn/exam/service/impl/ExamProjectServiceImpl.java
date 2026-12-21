@@ -174,6 +174,8 @@ public class ExamProjectServiceImpl implements ExamProjectService {
      * {@code LambdaUpdateWrapper.set(field, null)}。</p>
      */
     @Override
+    @OperationLog(module = "exam", operation = "修改考试项目",
+            type = OperationLog.OperationType.UPDATE, targetType = "exam_project")
     public void update(Long id, ExamProjectSaveDTO dto) {
         requireExisting(id);
         checkCodeUnique(dto.getCode(), id);
@@ -197,6 +199,8 @@ public class ExamProjectServiceImpl implements ExamProjectService {
      * 记录仍在表中，只是所有查询会自动带上 {@code deleted = 0} 过滤。</p>
      */
     @Override
+    @OperationLog(module = "exam", operation = "删除考试项目",
+            type = OperationLog.OperationType.DELETE, targetType = "exam_project")
     public void delete(Long id) {
         requireExisting(id);
 

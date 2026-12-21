@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
+import com.certilearn.common.logging.OperationLog;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
 import com.certilearn.exam.converter.admin.ExamSubjectAdminConverter;
@@ -176,6 +177,8 @@ public class ExamSubjectServiceImpl implements ExamSubjectService {
      * 项目存在必须先于编码唯一 —— 项目都不存在时提示「编码已存在」会让人困惑。</p>
      */
     @Override
+    @OperationLog(module = "exam", operation = "新增考试科目",
+            type = OperationLog.OperationType.CREATE, targetType = "exam_subject")
     public Long create(ExamSubjectSaveDTO dto) {
         checkStatusValue(dto.getStatus());
         requireProject(dto.getProjectId());
@@ -208,6 +211,8 @@ public class ExamSubjectServiceImpl implements ExamSubjectService {
      * 而这类错误不会让接口报错，{@code rows} 仍是 1。</p>
      */
     @Override
+    @OperationLog(module = "exam", operation = "修改考试科目",
+            type = OperationLog.OperationType.UPDATE, targetType = "exam_subject")
     @Transactional
     public void update(Long id, ExamSubjectSaveDTO dto) {
         ExamSubject current = requireSubject(id, true);
@@ -238,6 +243,8 @@ public class ExamSubjectServiceImpl implements ExamSubjectService {
      * 运营需要先解除年度科目的关联，再回来删科目。</p>
      */
     @Override
+    @OperationLog(module = "exam", operation = "删除考试科目",
+            type = OperationLog.OperationType.DELETE, targetType = "exam_subject")
     @Transactional
     public void delete(Long id) {
         requireSubject(id, true);

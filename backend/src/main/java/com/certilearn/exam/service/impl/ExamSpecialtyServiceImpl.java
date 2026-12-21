@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
+import com.certilearn.common.logging.OperationLog;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
 import com.certilearn.exam.converter.admin.ExamSpecialtyAdminConverter;
@@ -127,6 +128,8 @@ public class ExamSpecialtyServiceImpl implements ExamSpecialtyService {
      * 父级是专业科目（内存判断）→ 编码不重复（查库）。</p>
      */
     @Override
+    @OperationLog(module = "exam", operation = "新增专业方向",
+            type = OperationLog.OperationType.CREATE, targetType = "exam_specialty")
     public Long create(ExamSpecialtySaveDTO dto) {
         checkStatusValue(dto.getStatus());
         requireSpecialtyYearSubject(dto.getYearSubjectId());
@@ -153,6 +156,8 @@ public class ExamSpecialtyServiceImpl implements ExamSpecialtyService {
      * <p>即使只改名称也会走完整校验 —— 代码简单，且这些校验都是主键/索引查询，很便宜。</p>
      */
     @Override
+    @OperationLog(module = "exam", operation = "修改专业方向",
+            type = OperationLog.OperationType.UPDATE, targetType = "exam_specialty")
     @Transactional
     public void update(Long id, ExamSpecialtySaveDTO dto) {
         requireActiveForUpdate(id);
@@ -184,6 +189,8 @@ public class ExamSpecialtyServiceImpl implements ExamSpecialtyService {
      * 生成列让已删除的历史不占用组合键。</p>
      */
     @Override
+    @OperationLog(module = "exam", operation = "删除专业方向",
+            type = OperationLog.OperationType.DELETE, targetType = "exam_specialty")
     public void delete(Long id) {
         if (id == null || id <= 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "专业ID必须大于 0");

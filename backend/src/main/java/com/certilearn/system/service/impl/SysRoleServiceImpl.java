@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
+import com.certilearn.common.logging.OperationLog;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
 import com.certilearn.security.SessionStore;
@@ -137,6 +138,8 @@ public class SysRoleServiceImpl implements SysRoleService {
     // ========================================================================
 
     @Override
+    @OperationLog(module = "system", operation = "新增角色",
+            type = OperationLog.OperationType.CREATE, targetType = "sys_role")
     @Transactional(rollbackFor = Exception.class)
     public Long create(SysRoleSaveDTO dto) {
         // ① 编码查重。数据库有 uk_code 兜底，这里先查一次是为了给出友好提示
@@ -167,6 +170,8 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     @Override
+    @OperationLog(module = "system", operation = "修改角色",
+            type = OperationLog.OperationType.UPDATE, targetType = "sys_role")
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, SysRoleSaveDTO dto) {
         SysRole role = roleMapper.selectById(id);
@@ -202,6 +207,8 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     @Override
+    @OperationLog(module = "system", operation = "删除角色",
+            type = OperationLog.OperationType.DELETE, targetType = "sys_role")
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         SysRole role = roleMapper.selectById(id);
@@ -228,6 +235,8 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     @Override
+    @OperationLog(module = "system", operation = "给角色分配权限",
+            type = OperationLog.OperationType.GRANT, targetType = "sys_role")
     @Transactional(rollbackFor = Exception.class)
     public void assignPermissions(Long id, List<Long> permissionIds) {
         SysRole role = roleMapper.selectById(id);
