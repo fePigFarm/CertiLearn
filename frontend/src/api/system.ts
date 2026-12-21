@@ -2,6 +2,7 @@ import { request } from './request'
 import type {
   PageData,
   PageQuery,
+  SysOperationLogVO,
   SysPermissionAdminVO,
   SysRoleAdminVO,
   SysRoleSaveDTO,
@@ -215,6 +216,61 @@ export function fetchSysPermissionPage(params: SysPermissionQuery) {
 export function fetchSysPermissionDetail(id: string) {
   return request<SysPermissionAdminVO>({
     url: `/system/permissions/${id}`,
+    method: 'get',
+  })
+}
+
+// ============================================================================
+// 操作日志（只读）
+// ============================================================================
+
+/**
+ * 操作日志查询参数。
+ *
+ * <p><b>时间范围强烈建议传</b>：这张表随时间线性增长且永不删除，
+ * 不带时间条件的分页会全表扫描。界面上默认填「最近 7 天」。</p>
+ */
+export interface SysOperationLogQuery extends PageQuery {
+  /** 关键字，匹配操作描述或操作人账号 */
+  keyword?: string
+  /** 模块，如 exam / system */
+  module?: string
+  /** CREATE / UPDATE / DELETE / GRANT / LOGIN / LOGOUT / EXPORT */
+  operationType?: string
+  /** 操作人ID */
+  userId?: string
+  /** SUCCESS / FAIL */
+  result?: string
+  /** 对象类型，如 exam_project */
+  targetType?: string
+  /** 对象ID */
+  targetId?: string
+  /** 链路追踪ID，从日志文件拿到后反查 */
+  traceId?: string
+  /** 开始时间，格式 yyyy-MM-dd HH:mm:ss */
+  startTime?: string
+  /** 结束时间，格式 yyyy-MM-dd HH:mm:ss */
+  endTime?: string
+}
+
+/**
+ * 分页查询操作日志。
+ *
+ * <p>返回的列表<b>不含</b> {@code requestParams} 和 {@code userAgent}——
+ * 这两个字段可能很长，列表页不需要。要看详情调 {@link fetchSysOperationLogDetail}。</p>
+ */
+export function fetchSysOperationLogPage(params: SysOperationLogQuery) {
+  return request<PageData<SysOperationLogVO>>({
+    url: '/system/operation-logs',
+    method: 'get',
+    params,
+  })
+}
+
+/** 查询操作日志详情，比列表多返回请求参数和 UA */
+export function fetchSysOperationLogDetail(id: string) {
+  return request<SysOperationLogVO>({
+    url: `/system/operation-logs/${id}`,
     method: 'get',
   })
 }
