@@ -90,6 +90,8 @@ export const useAuthStore = defineStore('auth', () => {
       userId: '',
       username: vo.username,
       nickname: vo.nickname,
+      // 登录响应不含头像，留 null。刷新页面后由 /auth/me 补全
+      avatar: null,
       permissions: vo.permissions,
     }
     // 同步缓存，供路由守卫使用
