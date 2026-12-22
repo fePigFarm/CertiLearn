@@ -105,9 +105,18 @@ certilearn:
       # 生产环境必须通过环境变量 CERTILEARN_JWT_SECRET 覆盖，不要用这里的默认值。
       # 换密钥会让所有已签发的 token 立刻失效（因为签名校验不过）。
       secret: ${CERTILEARN_JWT_SECRET:certilearn-dev-secret-key-change-me-in-production-32bytes}
-      # token 有效期（秒）。默认 2 小时。
-      # JWT 签发后无法主动作废，有效期是唯一的兜底；真正的即时失效靠 Redis 会话。
-      expire-seconds: 7200
+      # token 有效期（秒）。7 天 = 604800。
+      #
+      # 这个值同时决定两件事：
+      #   ① JWT 的 exp 声明（JwtUtil.generate）
+      #   ② Redis 会话的 TTL（SessionStore.save）
+      # 两者必须一致：token 还有效但会话已过期 → 请求被 401；反过来则浪费 Redis 内存。
+      #
+      # 学习项目放宽到 7 天是为了避免频繁重新登录。生产环境要权衡：
+      # token 一旦泄露，在有效期内任何人都能用，服务端只能靠手动删 Redis 兜底。
+      # 更稳妥的做法是「JWT 长 + Redis TTL 短 + 每次请求续期」（滑动过期），
+      # 让实际有效期由活跃度决定，而不是由签发时间决定。
+      expire-seconds: 604800
       # 签发方标识，写入 iss 声明。多服务共用一个密钥时可用来区分来源
       issuer: certilearn
     # 图形验证码
