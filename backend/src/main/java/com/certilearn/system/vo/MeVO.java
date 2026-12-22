@@ -44,6 +44,16 @@ public class MeVO implements Serializable {
     private String nickname;
 
     /**
+     * 头像相对路径，如 {@code avatar/2026/12/xxx.png}。
+     *
+     * <p><b>返回相对路径而不是完整 URL</b>：与数据库存储保持一致。
+     * 前端拼接 {@code /api/files/} 前缀即可访问，换域名时前端配置改一处。</p>
+     *
+     * <p>为 {@code null} 表示未设置头像，前端显示默认头像。</p>
+     */
+    private String avatar;
+
+    /**
      * 权限码列表。
      *
      * <p>来自 Redis 会话，是<b>当前时刻</b>的权限，不是登录时快照。

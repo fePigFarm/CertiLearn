@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS `sys_user`
     `nickname`      varchar(50)              DEFAULT NULL COMMENT '昵称 / 显示名',
     `phone`         varchar(20)              DEFAULT NULL COMMENT '手机号',
     `email`         varchar(100)             DEFAULT NULL COMMENT '邮箱',
+    `avatar`        varchar(1000)            DEFAULT NULL COMMENT '头像相对路径，如 avatar/2026/12/xxx.jpg',
     `status`        varchar(20)     NOT NULL DEFAULT 'ENABLED' COMMENT '账号状态：ENABLED-正常，DISABLED-禁用',
     `last_login_at` datetime(3)              DEFAULT NULL COMMENT '最近登录时间',
     `created_by`    bigint unsigned          DEFAULT NULL COMMENT '创建人，指向 sys_user.id',
