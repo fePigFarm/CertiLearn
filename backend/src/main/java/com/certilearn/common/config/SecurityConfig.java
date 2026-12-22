@@ -73,6 +73,13 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
 
+                // 静态资源（上传的文件）不加安全相关的响应头。
+                // Security 默认给所有响应加 Cache-Control: no-cache，这对静态资源是灾难：
+                // 图片每次都要重新下载。文件名是 UUID，内容变了名字就变，
+                // 可以放心让浏览器长期缓存
+                .headers(headers -> headers
+                        .cacheControl(cache -> cache.disable()))
+
                 // 认证失败时的响应。
                 // 必须自定义：@RestControllerAdvice 挂在 DispatcherServlet 之后，
                 // 拿不到过滤器链里抛出的异常，默认会返回空 body 的 401，
@@ -91,6 +98,11 @@ public class SecurityConfig {
                         .requestMatchers("/auth/register").permitAll()
                         // 接口文档放行，方便开发期调试
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        // 上传文件的访问路径。
+                        // 必须放行：<img src="/api/files/..."> 是浏览器直接发起的请求，
+                        // 不会带 Authorization 头（浏览器不会给 img 标签加自定义头），
+                        // 不放行的话图片全部返回 401
+                        .requestMatchers("/files/**").permitAll()
                         // 其余全部要求已认证
                         .anyRequest().authenticated())
 

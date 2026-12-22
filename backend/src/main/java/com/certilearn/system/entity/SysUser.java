@@ -54,6 +54,17 @@ public class SysUser implements Serializable {
     private String email;
 
     /**
+     * 头像相对路径，如 {@code avatar/2026/12/7f3a9c1e2b4d.jpg}。
+     *
+     * <p><b>存相对路径而不是完整 URL</b>：换服务器、换域名、换存储（本地→OSS）时，
+     * 完整 URL 全部失效。前缀由后端按环境拼，数据库里只描述「文件在哪」。</p>
+     *
+     * <p>允许为 {@code null}（存量用户没有头像），前端据此显示默认头像。
+     * 不用空字符串：{@code NULL} 和 {@code ''} 语义不同，会让前端判断多一层。</p>
+     */
+    private String avatar;
+
+    /**
      * 账号状态：ENABLED-正常，DISABLED-禁用。
      *
      * <p>登录时必须校验此字段。禁用账号的正确行为是「拒绝登录」，

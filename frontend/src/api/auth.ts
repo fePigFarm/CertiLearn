@@ -80,3 +80,45 @@ export function logout() {
     method: 'post',
   })
 }
+
+/**
+ * 上传当前登录人的头像。
+ *
+ * <h3>与普通 JSON 请求的三个区别</h3>
+ * <table border="1">
+ *   <tr><th></th><th>普通请求</th><th>文件上传</th></tr>
+ *   <tr><td>Content-Type</td><td>{@code application/json}</td>
+ *       <td>{@code multipart/form-data; boundary=...}</td></tr>
+ *   <tr><td>请求体</td><td>JSON 字符串</td><td>{@code FormData} 对象</td></tr>
+ *   <tr><td>字段名</td><td>任意</td><td><b>必须与后端 {@code @RequestPart} 一致</b></td></tr>
+ * </table>
+ *
+ * <h3>为什么不能手动设 Content-Type</h3>
+ * <p>{@code multipart/form-data} 需要一个 {@code boundary} 分隔符，浏览器生成
+ * {@code FormData} 时会自动算出来。手动写死 {@code 'multipart/form-data'}
+ * 会丢掉 boundary，后端解析直接失败。</p>
+ *
+ * <p>所以这里<b>显式把 Content-Type 设为 undefined</b>：让 axios 交给浏览器处理，
+ * 浏览器会补上带 boundary 的完整值。</p>
+ *
+ * <h3>字段名为什么是 {@code file}</h3>
+ * <p>后端 {@code @RequestPart("file")} 写死了这个名字。不一致时后端收不到文件，
+ * 会返回 400「请选择要上传的文件」。</p>
+ *
+ * @param file 用户选择的图片文件
+ * @returns 新的头像相对路径
+ */
+export function uploadAvatar(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+
+  return request<string>({
+    // 后端实际路径：SysUserAdminController 的 /system/users/me/avatar
+    // 用 me 而不是 {id}：userId 从 SecurityContext 取，前端无法指定改谁的头像
+    url: '/system/users/me/avatar',
+    method: 'post',
+    data: formData,
+    // 关键：让浏览器自动设置带 boundary 的 Content-Type
+    headers: { 'Content-Type': undefined },
+  })
+}

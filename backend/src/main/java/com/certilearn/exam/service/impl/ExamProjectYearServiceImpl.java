@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
+import com.certilearn.common.logging.OperationLog;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
 import com.certilearn.exam.converter.admin.ExamProjectYearAdminConverter;
@@ -89,6 +90,8 @@ public class ExamProjectYearServiceImpl implements ExamProjectYearService {
     }
 
     @Override
+    @OperationLog(module = "exam", operation = "新增考试年度",
+            type = OperationLog.OperationType.CREATE, targetType = "exam_project_year")
     public Long create(ExamProjectYearSaveDTO dto) {
         checkEnrollmentStatus(dto.getEnrollmentStatus());
         checkDisplayStatus(dto.getDisplayStatus());
@@ -103,6 +106,8 @@ public class ExamProjectYearServiceImpl implements ExamProjectYearService {
     }
 
     @Override
+    @OperationLog(module = "exam", operation = "修改考试年度",
+            type = OperationLog.OperationType.UPDATE, targetType = "exam_project_year")
     @Transactional
     public void update(Long id, ExamProjectYearSaveDTO dto) {
         ExamProjectYear current = requireYear(id, true);
@@ -125,6 +130,8 @@ public class ExamProjectYearServiceImpl implements ExamProjectYearService {
     }
 
     @Override
+    @OperationLog(module = "exam", operation = "删除考试年度",
+            type = OperationLog.OperationType.DELETE, targetType = "exam_project_year")
     @Transactional
     public void delete(Long id) {
         requireYear(id, true);

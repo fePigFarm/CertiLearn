@@ -1,12 +1,16 @@
 package com.certilearn.system.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
+import com.certilearn.common.logging.OperationLog;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
+import com.certilearn.common.storage.FileStorageService;
+import com.certilearn.common.storage.FileValidator;
 import com.certilearn.security.SessionStore;
 import com.certilearn.system.dto.SysUserQuery;
 import com.certilearn.system.dto.SysUserSaveDTO;
@@ -25,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -68,19 +73,22 @@ public class SysUserServiceImpl implements SysUserService {
     private final PasswordEncoder passwordEncoder;
     private final SessionStore sessionStore;
     private final UserNameResolver userNameResolver;
+    private final FileStorageService fileStorageService;
 
     public SysUserServiceImpl(SysUserMapper userMapper,
                               SysRoleMapper roleMapper,
                               SysUserRoleMapper userRoleMapper,
                               PasswordEncoder passwordEncoder,
                               SessionStore sessionStore,
-                                 UserNameResolver userNameResolver) {
+                                 UserNameResolver userNameResolver,
+                              FileStorageService fileStorageService) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
         this.passwordEncoder = passwordEncoder;
         this.sessionStore = sessionStore;
         this.userNameResolver = userNameResolver;
+        this.fileStorageService = fileStorageService;
     }
 
     // ========================================================================
@@ -130,6 +138,8 @@ public class SysUserServiceImpl implements SysUserService {
     // ========================================================================
 
     @Override
+    @OperationLog(module = "system", operation = "新增用户",
+            type = OperationLog.OperationType.CREATE, targetType = "sys_user")
     @Transactional(rollbackFor = Exception.class)
     public Long create(SysUserSaveDTO dto) {
         // ① 新增时密码必填
@@ -169,6 +179,8 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    @OperationLog(module = "system", operation = "修改用户",
+            type = OperationLog.OperationType.UPDATE, targetType = "sys_user")
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, SysUserSaveDTO dto) {
         SysUser existing = userMapper.selectById(id);
@@ -215,6 +227,8 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    @OperationLog(module = "system", operation = "删除用户",
+            type = OperationLog.OperationType.DELETE, targetType = "sys_user")
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id, Long currentUserId) {
         // 不能删除自己：删掉会立刻失去权限，而系统里可能没有其他人能恢复
@@ -240,6 +254,8 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    @OperationLog(module = "system", operation = "给用户分配角色",
+            type = OperationLog.OperationType.GRANT, targetType = "sys_user")
     @Transactional(rollbackFor = Exception.class)
     public void assignRoles(Long id, List<Long> roleIds) {
         SysUser user = userMapper.selectById(id);
@@ -363,5 +379,68 @@ public class SysUserServiceImpl implements SysUserService {
         vo.setLastLoginAt(user.getLastLoginAt());
         vo.setCreatedAt(user.getCreatedAt());
         return vo;
+    }
+
+    // ========================================================================
+    // 头像
+    // ========================================================================
+
+    /**
+     * 更新当前登录人的头像。
+     *
+     * <h3>执行顺序为什么是这个顺序</h3>
+     * <pre>
+     * ① 校验文件        → 不通过直接抛，磁盘无变化
+     * ② 存新文件        → 失败则抛，数据库无变化（可能留一个半截文件，实现里已清理）
+     * ③ 更新数据库      → 失败则抛，磁盘多一个孤儿文件（可接受）
+     * ④ 删旧文件        → 失败只记日志（可接受）
+     * </pre>
+     *
+     * <p>把"删旧文件"放在最后，是因为它的失败代价最小：
+     * 磁盘多一个没人引用的文件，浪费几十 KB，远好于"用户头像丢了"。</p>
+     *
+     * <h3>为什么这里不加 {@code @Transactional}</h3>
+     * <p>事务只能保证数据库操作的原子性，管不了文件系统。这里只有一条 UPDATE，
+     * 本身就是一个原子操作。加事务反而会让"删旧文件"这个 IO 操作被卷进事务，
+     * 拉长事务持有时间。</p>
+     */
+    @Override
+    @OperationLog(module = "system", operation = "更新头像",
+            type = OperationLog.OperationType.UPDATE, targetType = "sys_user")
+    public String updateAvatar(Long userId, MultipartFile file) {
+        // ① 校验：大小、扩展名、MIME、文件头。任一不通过直接抛，不产生副作用
+        FileValidator.validateImage(file);
+
+        // 查旧值，用于更新后删文件
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "用户不存在");
+        }
+        String oldAvatar = user.getAvatar();
+
+        // ② 存新文件。subDir 固定为 avatar，便于按业务清理
+        String newAvatar = fileStorageService.store(file, "avatar");
+
+        // ③ 只更新 avatar 一列。
+        //    用 LambdaUpdateWrapper 而不是 updateById(entity)：
+        //    后者会把实体里所有非 null 字段都写一遍，
+        //    而这里只想改头像，不想碰 nickname/phone 等字段
+        int rows = userMapper.update(null,
+                new LambdaUpdateWrapper<SysUser>()
+                        .eq(SysUser::getId, userId)
+                        .set(SysUser::getAvatar, newAvatar));
+        if (rows == 0) {
+            // 极端情况：查到之后、更新之前被删了。清理刚存的文件，避免孤儿
+            fileStorageService.delete(newAvatar);
+            throw new BizException(ResultCode.NOT_FOUND, "用户不存在");
+        }
+
+        // ④ 删旧文件。失败不影响结果——delete 内部已捕获异常并只记日志
+        if (oldAvatar != null && !oldAvatar.isBlank()) {
+            fileStorageService.delete(oldAvatar);
+        }
+
+        log.info("头像已更新 userId={} old={} new={}", userId, oldAvatar, newAvatar);
+        return newAvatar;
     }
 }

@@ -54,5 +54,12 @@ export interface MeVO {
   userId: string
   username: string
   nickname: string
+  /**
+   * 头像相对路径，如 avatar/2026/12/xxx.png。
+   *
+   * <p>不是完整 URL：后端存的是相对路径，前端用 {@code toFileUrl()} 拼成可访问地址。
+   * 为 null 表示未设置头像，应显示默认头像。</p>
+   */
+  avatar: string | null
   permissions: string[]
 }

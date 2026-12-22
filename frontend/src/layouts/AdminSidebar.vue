@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { TEACHING_HOME_PATH, filterMenuByPermissions, findMenuItem } from '@/utils/menu'
-import { logout } from '@/api/auth'
+import { fetchMe, logout, uploadAvatar } from '@/api/auth'
+import { toFileUrl } from '@/utils/file'
 import { useAuthStore } from '@/stores/auth'
 
 /**
@@ -92,6 +94,99 @@ async function handleLogout() {
     await router.replace('/login')
   }
 }
+
+// ==================== 头像上传 ====================
+
+/** 头像上传中的状态，用于显示 loading */
+const uploadingAvatar = ref(false)
+
+/** 隐藏的文件输入框引用，用于程序化触发点击 */
+const avatarInputRef = ref<HTMLInputElement | null>(null)
+
+/**
+ * 头像的可访问 URL。
+ *
+ * <p>后端返回相对路径，需要拼前缀。为 null 时返回空串，
+ * 模板据此显示默认头像（首字母）。</p>
+ */
+const avatarUrl = computed(() => toFileUrl(authStore.user?.avatar))
+
+/** 默认头像显示的文字：昵称或账号的首字符 */
+const avatarFallback = computed(() => {
+  const name = authStore.user?.nickname || authStore.user?.username || '?'
+  return name.charAt(0).toUpperCase()
+})
+
+/** 点击头像时触发隐藏 input 的点击事件 */
+function triggerAvatarPick() {
+  if (uploadingAvatar.value) return
+  avatarInputRef.value?.click()
+}
+
+/**
+ * 前端预校验，与后端规则保持一致。
+ *
+ * <h3>为什么前端也要校验</h3>
+ * <p>不是安全措施（后端一定会再查一遍），而是<b>体验优化</b>：
+ * 用户选了一个 5MB 的图，传完才被拒绝，白等几十秒。
+ * 本地先拦一下，立即给出提示。</p>
+ *
+ * <p><b>两边规则必须一致</b>：不一致时会出现"前端放行、后端拒绝"的困惑。
+ * 后端的权威定义在 {@code FileValidator}。</p>
+ *
+ * @returns 错误提示；通过校验时返回 null
+ */
+function validateFile(file: File): string | null {
+  const MAX_SIZE = 2 * 1024 * 1024
+  const ALLOWED = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+
+  if (file.size === 0) {
+    return '文件为空'
+  }
+  if (file.size > MAX_SIZE) {
+    return '图片大小不能超过 2MB'
+  }
+  if (!ALLOWED.includes(file.type)) {
+    return '只支持 JPG / PNG / GIF / WEBP 格式'
+  }
+  return null
+}
+
+/**
+ * 处理文件选择。
+ *
+ * <p>流程：本地校验 → 上传 → 成功后刷新用户信息。</p>
+ *
+ * <p><b>为什么成功后要重新拉 /auth/me</b>：上传接口只返回新的相对路径，
+ * 但 store 里的 user 对象还带着旧 avatar。重新拉一次能保证前端状态与后端一致，
+ * 也顺便验证了 token 仍然有效。</p>
+ */
+async function handleAvatarChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  // 立即清空 input 的 value：否则用户选同一个文件两次时不会触发 change 事件
+  input.value = ''
+  if (!file) return
+
+  const error = validateFile(file)
+  if (error) {
+    ElMessage.error(error)
+    return
+  }
+
+  uploadingAvatar.value = true
+  try {
+    await uploadAvatar(file)
+    // 重新拉用户信息，让 store 里的 avatar 更新
+    const me = await fetchMe()
+    authStore.applyUser(me)
+    ElMessage.success('头像已更新')
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : '上传失败')
+  } finally {
+    uploadingAvatar.value = false
+  }
+}
 </script>
 
 <template>
@@ -131,6 +226,29 @@ async function handleLogout() {
       占据顶部会挤压菜单的视觉优先级。
     -->
     <div class="user-panel">
+      <!--
+        头像：点击触发文件选择。
+        不用 el-upload：它的 action 属性会绕过项目的 axios 拦截器，
+        拿不到统一响应体，也无法自动附带 Authorization 头。
+        直接用一个隐藏的 input[type=file] 更可控。
+      -->
+      <div class="avatar-wrapper" @click="triggerAvatarPick">
+        <el-avatar v-if="avatarUrl" :size="36" :src="avatarUrl" />
+        <el-avatar v-else :size="36" class="avatar-fallback">{{ avatarFallback }}</el-avatar>
+        <div v-if="uploadingAvatar" class="avatar-loading">
+          <span class="avatar-loading-text">…</span>
+        </div>
+      </div>
+
+      <!-- 真正的文件选择器，隐藏起来由上面的头像点击触发 -->
+      <input
+        ref="avatarInputRef"
+        type="file"
+        accept="image/jpeg,image/png,image/gif,image/webp"
+        style="display: none"
+        @change="handleAvatarChange"
+      />
+
       <div class="user-info">
         <div class="user-name">{{ displayName }}</div>
         <div class="user-account">{{ authStore.user?.username }}</div>
@@ -211,6 +329,55 @@ async function handleLogout() {
   gap: 8px;
   padding: 12px 16px;
   border-top: 1px solid var(--el-border-color-lighter);
+}
+
+/* 头像容器：相对定位是为了让 loading 遮罩能盖在上面 */
+.avatar-wrapper {
+  position: relative;
+  flex-shrink: 0;
+  cursor: pointer;
+  border-radius: 50%;
+  /* 悬停时给一个视觉反馈，暗示可点击 */
+  transition: opacity 0.2s;
+}
+
+.avatar-wrapper:hover {
+  opacity: 0.8;
+}
+
+/* 没有头像时的默认样式：首字母 + 主题色背景 */
+.avatar-fallback {
+  background-color: var(--el-color-primary);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* 上传中的半透明遮罩，覆盖整个头像 */
+.avatar-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+  font-size: 14px;
+}
+
+.avatar-loading-text {
+  animation: avatar-blink 1s ease-in-out infinite;
+}
+
+@keyframes avatar-blink {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 .user-info {

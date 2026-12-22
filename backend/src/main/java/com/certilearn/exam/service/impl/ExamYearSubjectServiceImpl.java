@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.certilearn.common.audit.UserNameResolver;
 import com.certilearn.common.exception.BizException;
+import com.certilearn.common.logging.OperationLog;
 import com.certilearn.common.result.PageResult;
 import com.certilearn.common.result.ResultCode;
 import com.certilearn.exam.converter.admin.ExamYearSubjectAdminConverter;
@@ -126,6 +127,8 @@ public class ExamYearSubjectServiceImpl implements ExamYearSubjectService {
      * 科目存在（查库）→ 同项目（内存比较）→ 不重复（查库）。</p>
      */
     @Override
+    @OperationLog(module = "exam", operation = "新增年度科目",
+            type = OperationLog.OperationType.CREATE, targetType = "exam_year_subject")
     public Long create(ExamYearSubjectSaveDTO dto) {
         checkStatusValue(dto.getStatus());
 
@@ -155,6 +158,8 @@ public class ExamYearSubjectServiceImpl implements ExamYearSubjectService {
      * 且这三条校验都很便宜（都是主键或索引查询）。</p>
      */
     @Override
+    @OperationLog(module = "exam", operation = "修改年度科目",
+            type = OperationLog.OperationType.UPDATE, targetType = "exam_year_subject")
     @Transactional
     public void update(Long id, ExamYearSubjectSaveDTO dto) {
         requireActiveForUpdate(id);
@@ -195,6 +200,8 @@ public class ExamYearSubjectServiceImpl implements ExamYearSubjectService {
      * {@code year_subject_id} 从属于年度科目，直接删会留下指向不存在记录的孤儿子行。</p>
      */
     @Override
+    @OperationLog(module = "exam", operation = "删除年度科目",
+            type = OperationLog.OperationType.DELETE, targetType = "exam_year_subject")
     @Transactional
     public void delete(Long id) {
         requireActiveForUpdate(id);

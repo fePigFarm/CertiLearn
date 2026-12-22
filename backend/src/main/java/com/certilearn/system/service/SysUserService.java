@@ -118,4 +118,29 @@ public interface SysUserService {
      * @throws com.certilearn.common.exception.BizException 用户不存在时抛 404
      */
     void assignRoles(Long id, List<Long> roleIds);
+
+    /**
+     * 更新当前登录人的头像。
+     *
+     * <h3>为什么参数是"当前用户ID"而不是"目标用户ID"</h3>
+     * <p>头像只能改自己的。如果把接口设计成 {@code updateAvatar(Long userId, ...)}，
+     * 前端就有能力改别人的头像——这属于越权。所以由 Controller 从
+     * {@code SecurityContext} 取出 userId 传进来，前端无法指定。</p>
+     *
+     * <h3>内部流程</h3>
+     * <ol>
+     *   <li>校验文件（大小、扩展名、MIME、文件头）</li>
+     *   <li>存新文件，拿到相对路径</li>
+     *   <li>更新 {@code sys_user.avatar}</li>
+     *   <li>删除旧头像文件（失败只记日志，不影响结果）</li>
+     * </ol>
+     *
+     * <p><b>顺序不能变</b>：先删旧再写新，一旦写新失败，用户头像就丢了。</p>
+     *
+     * @param userId 当前登录用户ID
+     * @param file   上传的图片
+     * @return 新的头像相对路径
+     * @throws com.certilearn.common.exception.BizException 文件校验失败或用户不存在
+     */
+    String updateAvatar(Long userId, org.springframework.web.multipart.MultipartFile file);
 }

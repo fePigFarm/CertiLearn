@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -20,7 +21,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -187,5 +190,40 @@ public class SysUserAdminController {
      * @param roleIds 角色ID列表；空数组表示清空
      */
     public record RoleIdsBody(List<Long> roleIds) {
+    }
+
+    /**
+     * 上传当前登录人的头像。
+     *
+     * <h3>为什么路径是 {@code /me/avatar} 而不是 {@code /{id}/avatar}</h3>
+     * <p>头像只能改自己的。如果路径里带 {@code id}，前端就有能力改别人的头像——
+     * 这属于<b>越权</b>。用 {@code me} 让 {@code userId} 从 {@code SecurityContext}
+     * 解析，前端<b>无法指定改谁</b>。</p>
+     *
+     * <h3>为什么不需要 {@code @PreAuthorize}</h3>
+     * <p>改自己的头像是任何已登录用户的基本权利，不该要求额外的权限码。
+     * 而 {@code SecurityConfig} 里 {@code anyRequest().authenticated()}
+     * 已经保证了"必须登录"，未登录的请求到不了这里。</p>
+     *
+     * <h3>为什么参数用 {@code @RequestPart} 而不是 {@code @RequestParam}</h3>
+     * <p>两者在单文件场景下都能工作。{@code @RequestPart} 的语义是
+     * "multipart 请求中的一个部分"，能正确处理文件名和 Content-Type；
+     * {@code @RequestParam} 在文件场景下会退化成按字段名取值，
+     * 对非 ASCII 文件名更容易出问题。</p>
+     *
+     * @param file           上传的图片，字段名必须是 {@code file}
+     * @param authentication 当前认证对象，由 Spring 注入
+     * @return 新的头像相对路径，如 {@code avatar/2026/12/xxx.jpg}
+     */
+    @Operation(
+            summary = "上传头像",
+            description = "只支持 JPG/PNG/GIF/WEBP，最大 2MB；只能改当前登录人的头像")
+    @PostMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Result<String> uploadAvatar(
+            @Parameter(description = "图片文件", required = true)
+            @RequestPart("file") MultipartFile file,
+            Authentication authentication) {
+        JwtAuthentication jwtAuth = (JwtAuthentication) authentication;
+        return Result.ok(userService.updateAvatar(jwtAuth.getUserId(), file));
     }
 }

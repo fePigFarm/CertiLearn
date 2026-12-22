@@ -187,6 +187,8 @@ public class AuthServiceImpl implements AuthService {
         if (user != null) {
             vo.setUsername(user.getUsername());
             vo.setNickname(user.getNickname());
+            // 头像与 nickname 同属「展示信息」，一起回填
+            vo.setAvatar(user.getAvatar());
         }
         // user 为 null 时（账号刚被物理删除但会话还在），
         // 只返回 userId 和权限，前端会因缺少用户名而判定为异常状态。
