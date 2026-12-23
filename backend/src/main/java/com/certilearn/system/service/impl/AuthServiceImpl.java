@@ -116,8 +116,12 @@ public class AuthServiceImpl implements AuthService {
         LoginVO vo = new LoginVO();
         vo.setToken(token);
         vo.setExpiresIn(jwtProperties.expireSeconds());
+        // userId 和 avatar 在登录时就能拿到（user 对象已查过），
+        // 返回后前端无需再调 /auth/me 才能显示头像
+        vo.setUserId(user.getId());
         vo.setUsername(user.getUsername());
         vo.setNickname(user.getNickname());
+        vo.setAvatar(user.getAvatar());
         vo.setPermissions(permissions);
         return vo;
     }

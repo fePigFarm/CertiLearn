@@ -78,8 +78,12 @@ export const useAuthStore = defineStore('auth', () => {
   /**
    * 登录成功后保存状态。
    *
-   * <p>登录响应已包含用户名、昵称、权限码，直接填充，不必再调一次 {@code /auth/me}。
-   * {@code userId} 登录响应里没有，留空，等下次刷新时由 {@code applyUser} 补全。</p>
+   * <p>登录响应已包含 userId、用户名、昵称、头像、权限码，直接填充，
+   * 不必再调一次 {@code /auth/me}。</p>
+   *
+   * <h3>为什么登录响应要带 avatar</h3>
+   * <p>不带的话，登录后 store 里 {@code avatar} 只能是 null，界面显示默认头像。
+   * 用户会以为"头像丢了"，必须刷新页面才恢复——体验上是个 bug。</p>
    *
    * @param vo 登录接口的响应
    */
@@ -87,11 +91,10 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = vo.token
     localStorage.setItem(TOKEN_KEY, vo.token)
     user.value = {
-      userId: '',
+      userId: vo.userId,
       username: vo.username,
       nickname: vo.nickname,
-      // 登录响应不含头像，留 null。刷新页面后由 /auth/me 补全
-      avatar: null,
+      avatar: vo.avatar,
       permissions: vo.permissions,
     }
     // 同步缓存，供路由守卫使用

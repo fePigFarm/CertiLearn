@@ -33,8 +33,17 @@ export interface LoginVO {
   token: string
   /** 有效期（秒） */
   expiresIn: number
+  /** 用户ID，字符串形式 */
+  userId: string
   username: string
   nickname: string
+  /**
+   * 头像相对路径，如 avatar/2026/12/xxx.png。
+   *
+   * <p>登录时一并返回，前端无需再调 /auth/me 才能显示头像。
+   * 为 null 表示未设置头像，显示默认头像（昵称首字母）。</p>
+   */
+  avatar: string | null
   /** 权限码列表，用于控制按钮和菜单显隐 */
   permissions: string[]
 }

@@ -53,6 +53,32 @@ public class LoginVO implements Serializable {
     private String nickname;
 
     /**
+     * 用户ID。
+     *
+     * <p><b>为什么要返回</b>：前端 store 里的用户对象需要 {@code userId}。
+     * 不返回的话，登录后这个字段只能留空，等下次刷新调 {@code /auth/me} 才补上——
+     * 期间任何依赖 userId 的功能（如"判断是不是自己"）都会失效。</p>
+     *
+     * <p>标 {@link com.certilearn.common.jackson.JsonLongToString}：雪花 ID 是 19 位，
+     * 超过 JavaScript 安全整数范围，必须转字符串。</p>
+     */
+    @com.certilearn.common.jackson.JsonLongToString
+    private Long userId;
+
+    /**
+     * 头像相对路径，如 {@code avatar/2026/12/xxx.png}。
+     *
+     * <p><b>为什么要返回</b>：登录接口本来就已经查了 {@code SysUser}
+     * （为了校验密码），回填这个字段成本为零。</p>
+     *
+     * <p>不返回的话，登录后界面只能显示默认头像，必须刷新页面调
+     * {@code /auth/me} 才能拿到真实头像——用户会以为头像丢了。</p>
+     *
+     * <p>为 {@code null} 表示未设置头像，前端显示默认头像（昵称首字母）。</p>
+     */
+    private String avatar;
+
+    /**
      * 权限码列表，如 {@code ["exam:project:add", ...]}。
      *
      * <p>前端用它控制按钮显隐。但用户完全可以直接调接口绕过前端，
