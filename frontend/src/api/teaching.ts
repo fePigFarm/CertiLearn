@@ -55,24 +55,17 @@ export function createTeacher(data: TeachingTeacherSaveDTO) {
   })
 }
 
-/** 修改讲师。以路径 id 为准，请求体里的 id 会被后端忽略 */
+/**
+ * 修改讲师。以路径 id 为准，请求体里的 id 会被后端忽略。
+ *
+ * <p><b>本接口同时承担"上线 / 下线"</b>：把 {@code status} 改成
+ * {@code DISABLED} 即为下线。不单独提供开关接口——下线只是改一个字段，
+ * 和"改简介"没有本质区别。</p>
+ */
 export function updateTeacher(id: string, data: TeachingTeacherSaveDTO) {
   return request<void>({
     url: `/teaching/teachers/${id}`,
     method: 'put',
     data,
-  })
-}
-
-/**
- * 删除讲师（逻辑删除）。
- *
- * <p>被课程引用时后端返回 409，错误信息里带课程数量。
- * 前端应把这条消息原样展示给用户——它比「删除失败」有用得多。</p>
- */
-export function deleteTeacher(id: string) {
-  return request<void>({
-    url: `/teaching/teachers/${id}`,
-    method: 'delete',
   })
 }

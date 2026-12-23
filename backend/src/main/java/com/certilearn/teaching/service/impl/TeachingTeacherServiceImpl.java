@@ -29,14 +29,17 @@ import java.util.stream.Collectors;
 /**
  * 讲师业务实现。
  *
- * <h3>本模块唯一的业务规则：删除前检查课程引用</h3>
- * <p>其余都是标准 CRUD。相比前面的模块，这里少了两个复杂度：</p>
+ * <h3>本模块没有删除能力</h3>
+ * <p>讲师只支持"上线 / 下线"（{@code status} 字段），不支持删除。理由见
+ * {@link TeachingTeacherService}。</p>
+ *
+ * <p>相比前面的模块，这里少了三个复杂度：</p>
  *
  * <table border="1">
  *   <tr><th>其他模块有、本模块没有</th><th>原因</th></tr>
  *   <tr><td>编码唯一性校验</td><td>讲师没有 code 字段，姓名不要求唯一</td></tr>
  *   <tr><td>父级存在性校验</td><td>讲师是业务链起点，没有上游</td></tr>
- *   <tr><td>行锁（{@code FOR UPDATE}）</td><td>没有"校验通过但写入前被插队"的竞态场景</td></tr>
+ *   <tr><td>删除引用检查</td><td>不提供删除接口</td></tr>
  * </table>
  *
  * <h3>为什么没有行锁</h3>
@@ -148,6 +151,12 @@ public class TeachingTeacherServiceImpl implements TeachingTeacherService {
         return entity.getId();
     }
 
+    /**
+     * 修改讲师。
+     *
+     * <p>本方法同时承担"上线 / 下线"：把 {@code status} 改成 {@code DISABLED}
+     * 即为下线。下线不影响已关联的课程——否则停用一个讲师会让一批在线课程下架。</p>
+     */
     @Override
     @OperationLog(module = "teaching", operation = "修改讲师",
             type = OperationLog.OperationType.UPDATE, targetType = "teaching_teacher")
@@ -165,37 +174,7 @@ public class TeachingTeacherServiceImpl implements TeachingTeacherService {
             // 查询与更新之间被删。保留兜底，不静默失败
             throw new BizException(ResultCode.NOT_FOUND, "讲师不存在或已被删除");
         }
-        log.info("修改讲师 id={} name={}", id, entity.getName());
-    }
-
-    /**
-     * 删除讲师（逻辑删除）。
-     *
-     * <h3>为什么要检查课程引用</h3>
-     * <p>讲师是业务链的源头。如果课程还在用这个讲师，删掉会让课程指向一个
-     * 不存在的讲师——列表里显示空白，详情页报错，而运营不知道发生了什么。</p>
-     *
-     * <h3>为什么错误信息要带课程数量</h3>
-     * <p>只说"被引用，不能删除"，运营还得自己去查是哪几门课。
-     * 带上数字至少能判断工作量：1 门课 vs 20 门课，处理方式完全不同。</p>
-     */
-    @Override
-    @OperationLog(module = "teaching", operation = "删除讲师",
-            type = OperationLog.OperationType.DELETE, targetType = "teaching_teacher")
-    public void delete(Long id) {
-        requireExisting(id);
-
-        long courseCount = teacherMapper.countCoursesByTeacherId(id);
-        if (courseCount > 0) {
-            throw new BizException(ResultCode.CONFLICT,
-                    "该讲师已被 " + courseCount + " 门课程引用，无法删除");
-        }
-
-        int rows = teacherMapper.deleteById(id);
-        if (rows == 0) {
-            throw new BizException(ResultCode.NOT_FOUND, "讲师不存在或已被删除");
-        }
-        log.info("删除讲师 id={}", id);
+        log.info("修改讲师 id={} name={} status={}", id, entity.getName(), entity.getStatus());
     }
 
     // =====================================================================

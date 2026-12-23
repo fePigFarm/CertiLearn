@@ -12,18 +12,16 @@ import com.certilearn.teaching.vo.admin.TeachingTeacherAdminVO;
  * <p>它没有上游依赖，是唯一可以"从零开始建数据"的表。后续的课程、课程版本、
  * 章节、课时都要直接或间接引用它。</p>
  *
- * <h3>删除保护：唯一需要额外校验的操作</h3>
- * <p>讲师被课程引用时不能删除。检查范围<b>只到第一层</b>（课程），
- * 不递归检查课程版本、章节、课时：</p>
+ * <h3>没有删除，只有上线 / 下线</h3>
+ * <p>讲师不提供删除能力，下线通过 {@code status = DISABLED} 实现。理由：</p>
+ * <ul>
+ *   <li><b>历史可追溯</b>：三年前的课程是谁讲的，删了讲师就查不到</li>
+ *   <li><b>被引用概率高</b>：讲师是业务链起点，几乎被所有课程引用</li>
+ *   <li><b>行业惯例</b>：师资数据应归档而非删除</li>
+ * </ul>
  *
- * <pre>
- * 讲师 → 课程 → 课程版本 → 章节 → 课时
- *  ↑ 只查这一层
- * </pre>
- *
- * <p>理由：课程自己也有删除保护（被课程版本引用时删不掉）。所以第一层
- * 拦住之后，整条链就不可能断。逐层递归检查会产生 N 次跨表查询，
- * 而收益是零。</p>
+ * <p>表里的 {@code deleted} 字段保留给极端情况下的 DBA 操作，
+ * 不通过接口暴露。</p>
  */
 public interface TeachingTeacherService {
 
@@ -63,22 +61,17 @@ public interface TeachingTeacherService {
      *
      * <p>以路径 {@code id} 为准，请求体里的 id 被忽略。</p>
      *
+     * <p><b>本接口同时承担"上线 / 下线"</b>：把 {@code status} 改成
+     * {@code DISABLED} 即为下线。不单独提供开关接口，因为：</p>
+     * <ul>
+     *   <li>下线只是改一个字段，和"改简介"没有本质区别</li>
+     *   <li>单独一个接口会让权限码分裂（改状态要不要单独授权？）</li>
+     * </ul>
+     *
      * @param id  讲师ID
      * @param dto 讲师信息
      * @throws com.certilearn.common.exception.BizException
      *         讲师不存在抛 404，枚举值非法抛 400
      */
     void update(Long id, TeachingTeacherSaveDTO dto);
-
-    /**
-     * 删除讲师（逻辑删除）。
-     *
-     * <p><b>被课程引用时拒绝删除</b>（409）。错误信息里带上课程数量，
-     * 让运营知道"还有几门课在用这个讲师"。</p>
-     *
-     * @param id 讲师ID
-     * @throws com.certilearn.common.exception.BizException
-     *         讲师不存在抛 404，被课程引用抛 409
-     */
-    void delete(Long id);
 }

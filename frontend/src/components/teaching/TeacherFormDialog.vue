@@ -4,7 +4,7 @@ import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { createTeacher, updateTeacher } from '@/api/teaching'
 import type { TeachingTeacherAdminVO, TeachingTeacherSaveDTO } from '@/types/teaching'
-import { DISPLAY_STATUS, DISPLAY_STATUS_OPTIONS } from '@/utils/dict'
+import { DISPLAY_STATUS } from '@/utils/dict'
 
 /**
  * 讲师新增 / 编辑弹窗。
@@ -20,6 +20,11 @@ import { DISPLAY_STATUS, DISPLAY_STATUS_OPTIONS } from '@/utils/dict'
  *
  * <h3>为什么没有头像上传</h3>
  * <p>表里没有讲师头像字段。头像能力做在 {@code sys_user} 上，两者是不同实体。</p>
+ *
+ * <h3>为什么状态叫「上线 / 下线」而不是「启用 / 停用」</h3>
+ * <p>后端存的是 {@code ENABLED} / {@code DISABLED}，但界面上用业务语言表达。
+ * 讲师是内容供给方，"上线 / 下线"更贴近运营的实际说法；
+ * 而且讲师没有删除操作，下线就是唯一的"下架"手段。</p>
  */
 
 /** 弹窗显示状态，由父组件 v-model 控制 */
@@ -180,15 +185,10 @@ async function handleSubmit() {
 
       <el-form-item label="状态" prop="status">
         <el-radio-group v-model="form.status">
-          <el-radio
-            v-for="opt in DISPLAY_STATUS_OPTIONS"
-            :key="opt.value"
-            :value="opt.value"
-          >
-            {{ opt.label }}
-          </el-radio>
+          <el-radio :value="DISPLAY_STATUS.ENABLED">上线</el-radio>
+          <el-radio :value="DISPLAY_STATUS.DISABLED">下线</el-radio>
         </el-radio-group>
-        <div class="form-tip">停用后不能被新课程选用，已关联的课程不受影响</div>
+        <div class="form-tip">下线后不能再被新课程选用，已关联的课程不受影响</div>
       </el-form-item>
     </el-form>
 

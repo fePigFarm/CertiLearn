@@ -12,7 +12,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,8 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code server.servlet.context-path}，这里不要再写。</p>
  *
  * <h3>Controller 的职责边界</h3>
- * <p>只做三件事：收参数、调 Service、包装返回。业务规则都在 Service，
- * 最关键是"被课程引用时不能删除"。</p>
+ * <p>只做三件事：收参数、调 Service、包装返回。业务规则都在 Service。</p>
+ *
+ * <h3>为什么没有 DELETE 接口</h3>
+ * <p>讲师不支持删除，只支持"上线 / 下线"（通过修改 {@code status}）。
+ * 理由是历史可追溯——三年前的课程是谁讲的，删了讲师就查不到。</p>
  */
 @Tag(name = "教学体系-讲师（管理端）", description = "讲师档案维护，教学体系的起点")
 @RestController
@@ -83,8 +85,15 @@ public class TeachingTeacherAdminController {
         return Result.ok(teacherService.create(dto).toString());
     }
 
+    /**
+     * 修改讲师。
+     *
+     * <p>本接口同时承担"上线 / 下线"：把 {@code status} 改成 {@code DISABLED}
+     * 即为下线。不单独提供开关接口——下线只是改一个字段，
+     * 和"改简介"没有本质区别，单独开接口会让权限码分裂。</p>
+     */
     @Operation(summary = "修改讲师",
-            description = "以路径 id 为准，请求体里的 id 会被忽略")
+            description = "以路径 id 为准；status 改为 DISABLED 即为下线")
     @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).TEACHER_UPDATE)")
     @PutMapping("/{id}")
     public Result<Void> update(
@@ -93,22 +102,6 @@ public class TeachingTeacherAdminController {
             @Parameter(description = "讲师信息", required = true)
             @RequestBody @Valid TeachingTeacherSaveDTO dto) {
         teacherService.update(id, dto);
-        return Result.ok();
-    }
-
-    /**
-     * 删除讲师（逻辑删除）。
-     *
-     * <p><b>被课程引用时返回 409</b>，错误信息带上课程数量。</p>
-     */
-    @Operation(summary = "删除讲师",
-            description = "逻辑删除；被课程引用时拒绝，错误信息含引用数量")
-    @PreAuthorize("hasAuthority(T(com.certilearn.security.PermissionCodes).TEACHER_DELETE)")
-    @DeleteMapping("/{id}")
-    public Result<Void> delete(
-            @Parameter(description = "讲师ID", required = true)
-            @PathVariable @Positive Long id) {
-        teacherService.delete(id);
         return Result.ok();
     }
 }
