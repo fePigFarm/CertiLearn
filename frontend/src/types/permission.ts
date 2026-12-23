@@ -72,6 +72,12 @@ export const PERMISSIONS = {
 
   // ---- 系统管理：操作日志（只读，审计数据不可改不可删）----
   SYS_OPERATION_LOG_VIEW: 'system:operation-log:view',
+
+  // ---- 教学体系：讲师 ----
+  TEACHER_VIEW: 'teaching:teacher:view',
+  TEACHER_ADD: 'teaching:teacher:add',
+  TEACHER_UPDATE: 'teaching:teacher:update',
+  TEACHER_DELETE: 'teaching:teacher:delete',
 } as const
 
 /** 所有权限码的联合类型 */

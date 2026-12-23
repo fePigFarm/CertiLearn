@@ -83,4 +83,13 @@ public final class PermissionCodes {
     public static final String SPECIALTY_ADD = "exam:specialty:add";
     public static final String SPECIALTY_UPDATE = "exam:specialty:update";
     public static final String SPECIALTY_DELETE = "exam:specialty:delete";
+
+    // =====================================================================
+    // 教学体系 · 讲师
+    // =====================================================================
+
+    public static final String TEACHER_VIEW = "teaching:teacher:view";
+    public static final String TEACHER_ADD = "teaching:teacher:add";
+    public static final String TEACHER_UPDATE = "teaching:teacher:update";
+    public static final String TEACHER_DELETE = "teaching:teacher:delete";
 }
