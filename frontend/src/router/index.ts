@@ -138,6 +138,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/teaching/exam/SpecialtyListView.vue'),
         meta: { title: '专业方向', permission: PERMISSIONS.SPECIALTY_VIEW },
       },
+      {
+        path: 'teachers',
+        name: 'teaching-teachers',
+        component: () => import('@/views/teaching/teacher/TeacherListView.vue'),
+        meta: { title: '讲师', permission: PERMISSIONS.TEACHER_VIEW },
+      },
     ],
   },
 

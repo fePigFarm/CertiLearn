@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  讲师 Mapper 的自定义 SQL。
+
+  只放一条统计语句。单表 CRUD 由 BaseMapper 提供，不需要在这里重复。
+-->
+<mapper namespace="com.certilearn.teaching.mapper.TeachingTeacherMapper">
+
+    <!--
+      统计引用该讲师的课程数。
+
+      注意 deleted = 0 必须手写：
+        MyBatis-Plus 的 @TableLogic 只对 BaseMapper 自动生成的方法生效，
+        手写 SQL 不受管辖。漏了会统计到已删除的课程，
+        导致「明明没有课程了却删不掉讲师」。
+    -->
+    <select id="countCoursesByTeacherId" resultType="long">
+        SELECT COUNT(*)
+        FROM teaching_course
+        WHERE teacher_id = #{teacherId}
+          AND deleted = 0
+    </select>
+
+    <!--
+      批量统计：一条 GROUP BY 拿到当前页所有讲师的课程数。
+
+      resultType 用全限定名而不是别名：
+        record 的构造器映射需要精确类型，别名只在 type-aliases-package
+        扫描到的包下才生效，teaching.mapper 包不在扫描范围里。
+
+      只返回有课程引用的讲师，调用方需兜底 0。
+    -->
+    <select id="countCoursesByTeacherIds"
+            resultType="com.certilearn.teaching.mapper.TeachingTeacherMapper$TeacherCourseCount">
+        SELECT teacher_id AS teacherId, COUNT(*) AS courseCount
+        FROM teaching_course
+        WHERE deleted = 0
+          AND teacher_id IN
+        <foreach collection="teacherIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        GROUP BY teacher_id
+    </select>
+
+</mapper>

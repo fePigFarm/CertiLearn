@@ -83,4 +83,22 @@ public final class PermissionCodes {
     public static final String SPECIALTY_ADD = "exam:specialty:add";
     public static final String SPECIALTY_UPDATE = "exam:specialty:update";
     public static final String SPECIALTY_DELETE = "exam:specialty:delete";
+
+    // =====================================================================
+    // 教学体系 · 讲师
+    // ---------------------------------------------------------------------
+    // 只有 view / add / update 三个动作，没有 delete。
+    //
+    // 为什么讲师不能删除：
+    //   ① 历史可追溯：三年前的课程是谁讲的，删了讲师就查不到
+    //   ② 讲师是业务链起点，几乎被所有课程引用
+    //   ③ 行业惯例：师资数据应归档而非删除
+    //
+    // "下线"通过 status = DISABLED 实现，不占用权限码——
+    // 能改讲师的人（update）本来就能改状态，单独一个权限码没有意义。
+    // =====================================================================
+
+    public static final String TEACHER_VIEW = "teaching:teacher:view";
+    public static final String TEACHER_ADD = "teaching:teacher:add";
+    public static final String TEACHER_UPDATE = "teaching:teacher:update";
 }

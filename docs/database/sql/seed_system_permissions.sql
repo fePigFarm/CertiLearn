@@ -53,7 +53,14 @@ INSERT IGNORE INTO `sys_permission` (`id`, `parent_id`, `name`, `code`, `type`, 
 (29, NULL, '查看权限', 'system:permission:view', 'API', '/system/permissions', 80, 'ENABLED', 0),
 
 -- ---- 操作日志（只读）----
-(30, NULL, '查看操作日志', 'system:operation-log:view', 'API', '/system/operation-logs', 90, 'ENABLED', 0);
+(30, NULL, '查看操作日志', 'system:operation-log:view', 'API', '/system/operation-logs', 90, 'ENABLED', 0),
+
+-- ---- 教学体系：讲师（只有增改查，没有删除）----
+-- 讲师不支持删除，下线通过 status = DISABLED 实现。
+-- 理由：历史可追溯 + 讲师是业务链起点，几乎被所有课程引用。
+(31, NULL, '查看讲师', 'teaching:teacher:view',   'API', '/teaching/teachers', 100, 'ENABLED', 0),
+(32, NULL, '新增讲师', 'teaching:teacher:add',    'API', '/teaching/teachers', 101, 'ENABLED', 0),
+(33, NULL, '修改讲师', 'teaching:teacher:update', 'API', '/teaching/teachers', 102, 'ENABLED', 0);
 
 
 -- ============================================================================
@@ -66,13 +73,14 @@ INSERT IGNORE INTO `sys_role_permission` (`id`, `role_id`, `permission_id`) VALU
 (21, 1, 21), (22, 1, 22), (23, 1, 23),
 (24, 1, 24), (25, 1, 25), (26, 1, 26),
 (27, 1, 27), (28, 1, 28), (29, 1, 29),
-(30, 1, 30);
+(30, 1, 30),
+(31, 1, 31), (32, 1, 32), (33, 1, 33);
 
 
 -- ============================================================================
 -- 三、校验
 -- ----------------------------------------------------------------------------
--- 期望结果：admin 拥有 30 个权限码（原 20 个 + 新增 9 个 + 操作日志 1 个）
+-- 期望结果：admin 拥有 33 个权限码（原 20 个 + 新增 9 个 + 操作日志 1 个 + 讲师 3 个）
 -- ============================================================================
 SELECT u.username, COUNT(p.code) AS permission_count
 FROM `sys_user` u

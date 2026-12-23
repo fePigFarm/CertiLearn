@@ -105,7 +105,13 @@ export const TEACHING_MENU: MenuGroup[] = [
   {
     title: '教学体系',
     items: [
-      { title: '讲师', desc: '维护自营与外部合作讲师档案', available: false },
+      {
+        title: '讲师',
+        desc: '维护自营与外部合作讲师档案',
+        path: '/teaching/teachers',
+        available: true,
+        permission: PERMISSIONS.TEACHER_VIEW,
+      },
       { title: '课程与版本', desc: '维护课程、课程版本与年度科目关联', available: false },
       { title: '章节与课时', desc: '维护课程目录结构与课时', available: false },
       { title: '视频资源', desc: '维护视频上传、封面与可播状态', available: false },
